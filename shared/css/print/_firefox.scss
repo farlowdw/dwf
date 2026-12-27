@@ -1,0 +1,30 @@
+/* print/_firefox.scss — rules that only Firefox reads, each working around a fault of Firefox's printing
+   (Firefox 158 in the lab). What Firefox does not paint at all (the @page background of the dark sheet and the
+   margin boxes of the running head and foot) the engine stands in for with a style of its own while printing.
+   The fi/fl ligatures are left out on paper for Firefox too (its PDF has no text behind a ligature); that rule
+   is the article's own (_type.scss), since every browser reads it.
+
+   HOW TO CHANGE IT
+     A new Firefox fault: a block under @supports (-moz-appearance: none), its comment naming the fault and how
+     it was seen. The heading block's numbers: the room a heading asks for below it (padding-bottom) and the same
+     less a few points given back (margin-bottom), so the space between blocks stays as it was. The strip over a tab's
+     panel gives the same back less the space under it (--pe-panel-label-gap).
+*/
+
+/* Firefox does not act on "break-after: avoid": a heading could be the last line of a sheet, parted from its
+   text (measured on the test page: 4 headings and 1 table heading row). Only Firefox reads this block. A
+   heading's box is made to reach 44pt further down, so it needs that room below it on its sheet, and the next
+   block is pulled back up over that room. (Asking a short table to stay whole was tried too and made Firefox
+   leave more heading rows alone, not fewer, so it is not done.) The names of a set's tabs over a panel are held in the
+   same way, with the room for a listing where one opens the panel; and a panel that holds nothing but a listing held
+   whole goes over with it. (On the page of window functions with every tab printed 6 of the 67 rows of names stood alone
+   at a foot, and with these three rules none, on the same 74 sheets.) */
+@supports (-moz-appearance: none) {
+	html[data-pe] .theme-doc-markdown h2 { padding-bottom: 120pt; margin-bottom: -112pt !important; }   /* a main section opens with a listing: room for it */
+	html[data-pe] .theme-doc-markdown h3 { padding-bottom: 44pt; margin-bottom: -38pt !important; }
+	html[data-pe] .theme-doc-markdown h4 { padding-bottom: 44pt; margin-bottom: -39pt !important; }
+	html[data-pe] .theme-doc-markdown :is(h5, h6) { padding-bottom: 44pt; margin-bottom: -40pt !important; }
+	html[data-pe] .pe-tabs-strip { padding-bottom: 44pt; margin-bottom: calc(var(--pe-panel-label-gap) - 44pt); }
+	html[data-pe] .pe-tabs-strip:has(+ .theme-code-block) { padding-bottom: 120pt; margin-bottom: calc(var(--pe-panel-label-gap) - 120pt); }
+	html[data-pe] .tabs-container [role='tabpanel']:has(> .pe-tabs-strip + .theme-code-block[data-pe-short]:last-child) { break-inside: avoid; }
+}

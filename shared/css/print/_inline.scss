@@ -1,0 +1,21 @@
+/* print/_inline.scss — what the end of a line does not take apart. What reads as one piece in a line (a short piece of
+   code) is marked by the engine (fit/line-ends.js says which, and what gives way where a line is too narrow for it) and
+   not wrapped here. A long piece wraps, and each of its parts is held, with a <wbr> between two of them: Firefox and
+   WebKit end no line at one in text that does not wrap (Chrome does).
+
+   HOW TO CHANGE IT
+     What is held, and at what length: the engine. How a piece of code looks: _code.scss.
+*/
+
+html[data-pe] [data-pe-nobr] { white-space: nowrap; }
+/* What gave way, what the held parts of a long piece stand in, and the rest of an element of which one word is held to what
+   stands beside it. */
+html[data-pe] [data-pe-nobr='wraps'] { white-space: normal; }
+/* In a heading the space at a line's end is kept, for the PDF's bookmarks (_headings.scss). */
+html[data-pe] :is(h1, h2, h3, h4, h5, h6) [data-pe-nobr] { white-space: pre; }
+html[data-pe] :is(h1, h2, h3, h4, h5, h6) [data-pe-nobr='wraps'] { white-space: pre-wrap; }
+/* A cell that may be cut anywhere, the last resort of a table wider than its sheet, holds nothing. */
+html[data-pe] [data-pe-break] [data-pe-nobr] { white-space: normal; }
+/* A piece of code that is divided: each part is a whole chip, with its own padding and round corners. (Cut square on both
+   sides, two halves read as one chip with something torn out.) */
+html[data-pe] [data-pe-chips]:not([data-pe-break] *) { -webkit-box-decoration-break: clone; box-decoration-break: clone; }

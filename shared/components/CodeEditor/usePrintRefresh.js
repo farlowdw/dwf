@@ -18,6 +18,10 @@
  *   - `win`      the window; the default is globalThis.window, which a server render has not
  *                (nothing happens then), and a test replaces with a fake.
  *   A text that is not a string (the editor not ready yet) leaves the node as it is.
+ *   The same refresh also hangs on the <pre> itself while the editor is mounted, as `peRefresh`: the print
+ *   edition calls it there (shared/lib/print/forms/editor.js > poke) before it reads the copy. It cannot ask by
+ *   an event of its own where the browser has paused the page for a print that a script began: no listener
+ *   hears such an event then, and the code typed since the page loaded was not on that paper (by test).
  * React's two hooks and nothing else: __tests__/printRefresh.test.js runs it through
  * reactHookShim.js with a fake window and a fake node.
  *
@@ -57,7 +61,13 @@ export function usePrintRefresh(nodeRef, getCode, win = globalThis.window) {
 	useEffect(() => {
 		if (!listens(win)) return undefined;
 		const refresh = () => refreshPrintText(nodeRef.current, getCodeRef.current);
+		// (the <pre> is one node for the editor's whole life: PrintCopy.jsx)
+		const node = nodeRef.current;
+		if (node) node.peRefresh = refresh;
 		win.addEventListener(PRINT_EVENT, refresh);
-		return () => win.removeEventListener(PRINT_EVENT, refresh);
+		return () => {
+			win.removeEventListener(PRINT_EVENT, refresh);
+			if (node && node.peRefresh === refresh) delete node.peRefresh;
+		};
 	}, [nodeRef, win]);
 }

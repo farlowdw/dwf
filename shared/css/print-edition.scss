@@ -1,0 +1,43 @@
+/* print-edition.scss — the print edition's rules in a stylesheet of their own, which travels with the print
+   engine: the engine's entry (shared/components/PrintEdition/engine.js) imports it, so the build puts it in a
+   stylesheet of the engine's chunk ("print-engine"). The browser fetches it with the engine, and the engine
+   starts only once it has loaded (a chunk's import resolves after its stylesheet's load), so no edition is
+   ever drawn without it. A page that never prints never loads it: the print plugin keeps it out of the one
+   file every page loads (shared/plugins/print/index.js > NOT_LAZY_STYLES). Its rules come after every rule of
+   the site.
+
+   The partials, in the order _print.scss lists them (its header says what each holds and why the order is
+   part of the design). The last one, the icon's (print/_button.scss), stays in _print.scss, in the stylesheet
+   every page loads: the icon is drawn before the engine is there.
+
+   HOW TO CHANGE IT
+     A new partial: a line in _print.scss's list and an @use here, at the place its rules need. A rule a page
+     needs before the engine is fetched (one that can match without html[data-pe], a data-pe-* attribute or a
+     pe- class the engine makes) goes in a partial that _print.scss @use's instead. A renamed or moved file:
+     the import in engine.js and NOT_LAZY_STYLES in the print plugin, together.
+*/
+
+@use 'print/tokens';
+@use 'print/tones';
+@use 'print/page';
+@use 'print/pictures';
+@use 'print/type';
+@use 'print/lists';
+@use 'print/headings';
+@use 'print/code';
+@use 'print/furniture';
+@use 'print/tables';
+@use 'print/admonitions';
+@use 'print/boxes';
+@use 'print/dropdowns-tabs';
+@use 'print/maths';
+@use 'print/inline';
+@use 'print/paper-forms';
+@use 'print/components';
+@use 'print/landscape';
+@use 'print/heads';
+@use 'print/firefox';
+@use 'print/webkit';
+@use 'print/forced-colours';
+@use 'print/studio';
+@use 'print/preview';

@@ -8,7 +8,9 @@ row in the same commit. The sections say where a new status check, kind of piece
 
 The library under the shared scripts. `status.mjs`, and the pull, push and test scripts beside it, are
 thin: what they know lives here. Node and git are enough, apart from `shared:compare`, which loads a
-server from the site and a browser driver from a cache folder. Neither is an import.
+server from the site and a browser driver from a cache folder. Neither is an import. `shared:print-proof`
+loads the same two, and the site's own `pdfjs-dist` when it has one. `shared:print-pdfs` loads those three, and
+the site's config through the site's own `@docusaurus/core`.
 
 | File | What it holds |
 |---|---|
@@ -53,6 +55,23 @@ server from the site and a browser driver from a cache folder. Neither is an imp
 | `comparePixels.mjs` | The two screenshots of a view, compared pixel by pixel: a PNG reader on node's own zlib |
 | `compareDiff.mjs` | Two loads as one result, results as one verdict. No browser, no disk |
 | `compareReport.mjs` | What `shared:compare` prints, and `report.json` |
+| `print/proofSettings.mjs` | Every number of `shared:print-proof`: the papers, the margins, the reader's colour mode, the time limits, the disk floor, the checks and the scans' thresholds |
+| `print/proofOptions.mjs` | Its options, read and checked into one plan before anything starts |
+| `print/proofPages.mjs` | Which pages of a build it prints, from the class on each page's `<html>` |
+| `print/proofServe.mjs` | Where the pages load from: the build served in this process, a server already running, or an inject harness started as a child |
+| `print/proofBrowser.mjs` | One print in a fresh browser context: the load, the settle, the handle's steps, the PDF, the measures in print media, the states the restore compares. And the two prints of the dialog check: with no dialog open, and from the options step opened by a click on the print icon |
+| `print/proofPdf.mjs` | A PDF read in Node with the site's `pdfjs-dist`, never drawn: text with positions, painted boxes, named destinations, the outline. Without it, the page tree's sheet count |
+| `print/proofScan.mjs` | The sheet scans, from positions: blank sheets, early breaks, ink in the margins, a thin last sheet, stranded headings |
+| `print/proofStructure.mjs` | What a PDF holds beside its ink, counted with the site's `pdfjs-dist`: its sheets, its bookmarks and its heading tags |
+| `print/proofJudge.mjs` | What a run concludes, with no browser and no PDF: the count in both of its shapes, the contents numbers, the text on paper, the restore, the PDF from the open options step against the one with no dialog, the summary against the thresholds |
+| `print/proofSafety.mjs` | The time limits, the stall watch, the disk floor, and the stops every way out runs |
+| `print/proofRun.mjs` | The order of the prints, `--jobs` pages at a time, the line each print makes, and which prints get the dialog check |
+| `print/pdfsOptions.mjs` | The options of `shared:print-pdfs`, read and checked into one plan before anything starts |
+| `print/pdfsSite.mjs` | What it takes from a site: the config, the print plugin's options, the `pdfs` option's settings, each built page's facts, and the pages `rules.js` calls printable |
+| `print/pdfsBrowser.mjs` | One page's PDF in a fresh browser context, with the proof's own steps: links to this machine pointed at the site first, no header or footer of Chrome's |
+| `print/pdfsCheck.mjs` | The two checks a PDF passes before it is kept: the local server's address, and the word list through `check-public.mjs`'s own code |
+| `print/pdfsManifest.mjs` | The folder of PDFs in a build and its `manifest.json`: where a page's PDF goes, its address, what a second run keeps or deletes, and what it refuses to touch |
+| `print/pdfsRun.mjs` | Every page's PDF, `--jobs` pages at a time, and the line each page makes |
 | `bumpSettings.mjs` | Every number, name and command of `shared:bump` that no other script shares: the build's shape, the install's flags, the timeouts |
 | `bumpLock.mjs` | What a bump does to `package.json`, the lock and `node_modules`, and what it reads back: one version, the `@mui` entries, the `overrides` to change or add |
 | `bumpUndo.mjs` | The lines that put a site's packages back, including from a commit whose by-hand override stops a plain `npm ci` |
@@ -141,6 +160,52 @@ The lock's format is a contract: the process id on the first line, free text aft
 this process and the browser talks over a pipe, so a killed run leaves neither behind, and the next run
 clears its lock. Its test files start a real Chrome when the cache and a browser are there, and skip with
 the reason when they are not.
+
+## The print proof
+
+`print-proof.mjs` takes the sweep lock, serves the build or checks the server it is given, starts one Chrome,
+and prints each page in each tone, paper and preset in a fresh browser context, so no print finds another's
+storage. Each print is one JSON line, written as it ends, and the summary is the last line. Six rules matter,
+each with tests in `__tests__/print-proof.test.mjs`, `proofJudge.test.mjs`, `proofPdf.test.mjs`,
+`proofScan.test.mjs` and `proofStructure.test.mjs`:
+
+- A print that fails is a line that names the step it failed at, and fails the run. A check that could not be
+  judged, for want of `pdfjs-dist` or of a heading's destination, is counted as not judged, never as right.
+- A PDF is read from positions, never from pixels: its text pieces, and the boxes its operator list paints under
+  their transform and clip. pdfjs's own box of a path leaves its curves out, so `pathBox` measures them. A box is
+  ink only where its grey differs from the sheet's own colour.
+- The restore holds the page after leaving the edition against the page before it, field for field, then goes
+  on and off once more, which must change nothing. A change against the page as first loaded is only noted
+  (`sameAsLoaded`): a picture that arrives late makes one.
+- Both handles work: the prototype's, whose `enter` returns a promise and whose count sits under `measured`, and
+  the engine's, with `ready()` and `report()`, whose own count fields win over a `measured` beside them. A
+  handle's `kind()` can call a page no article. When the prototype is gone, `readCount`'s fallback to `measured`
+  and `EDITION.late` can go with it.
+- The handle is not the way a reader prints, so once for each kind of page (doc, post, page) a page is printed
+  as a reader prints it: with no dialog open, and from the options step, opened by a click on the print icon.
+  The two PDFs must hold the same sheets, bookmarks and heading tags (`dialog`). What stands open over a page
+  changes what a browser writes into a PDF beside the ink: behind a modal dialog a page gets no bookmarks and no
+  tags, and looks the same on paper. `window.print` is replaced before any script of the page runs, so no print
+  dialog can open. `--no-dialog-print` leaves the check out.
+- Every step has a time limit, a run with no step finished for `STALL_MS` stops, and the browser, the server and
+  the lock are stopped on every way out, a signal included. Under `MIN_FREE_GIB` free it does not start, and it
+  stops between prints.
+
+## The ready-made PDFs
+
+`print-pdfs.mjs` drives each page with the proof's own pieces and writes into the build, so four rules matter,
+each with tests in `__tests__/print-pdfs.test.mjs`:
+
+- The site decides: `rules.js` says which pages print, from what each built page shows, and the print plugin's
+  `pdfs` option says whether and how. Off makes nothing and exits 0.
+- A PDF is kept only after it is read back: no address of the local server in its links or text, and no word
+  of the list in its text, outline, title or links, matched by `check-public.mjs`'s own functions.
+- Only files the manifest lists are this command's. A folder that holds anything else is refused, and nothing
+  in it is deleted. The manifest is written after every page, so it always says what is there.
+- Two prints of a page in one Chrome differ in the dates Chrome takes from the clock, and in the names it gives
+  a table's header cells, which follow its count of the page's DOM nodes. A page whose new PDF differs from the
+  file there only in those keeps the file (`samePrint`), so a second run changes the manifest's time and the PDFs
+  of pages that draw themselves differently each time, nothing else.
 
 ## The bump
 

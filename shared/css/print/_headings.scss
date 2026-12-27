@@ -1,0 +1,122 @@
+/* print/_headings.scss — section headings: never the last line of a sheet and never split, their sizes and
+   spaces, the rule above a main section (dropped where the running head's rule is right above it), the room a
+   heading asks for when its section starts on a later sheet, headings with nothing under them set as a list,
+   the section numbers (real text, so the PDF's bookmarks carry them; a heading that wraps hangs from its number)
+   and a new sheet for each main section when the reader asks for it.
+   What stands next to a heading is asked of the engine's marks (furniture/neighbours.js: data-pe-bare, -after,
+   -before), never of a sibling selector: what does not print stands between two blocks of a page.
+   Firefox's own way of keeping a heading with its text is in _firefox.scss.
+
+   HOW TO CHANGE IT
+     A level's size and spaces: the --pe-h<level>-* tokens (_tokens.scss). The inset above levels 3 to 6 (0.25em),
+     the 12pt above a main section and the 3pt above one that is set in a list or starts its own sheet keep Chrome
+     from writing a heading's bookmark twice: keep them over 2pt.
+*/
+
+/* Headings: never last on a sheet, never split. */
+html[data-pe] .theme-doc-markdown h1,
+html[data-pe] .theme-doc-markdown h2,
+html[data-pe] .theme-doc-markdown h3,
+html[data-pe] .theme-doc-markdown h4,
+html[data-pe] .theme-doc-markdown h5,
+html[data-pe] .theme-doc-markdown h6 {
+	font-family: var(--pe-head) !important;
+	color: var(--pe-ink) !important;
+	break-after: avoid;
+	break-inside: avoid;
+	/* The space where a heading wraps is kept (pre-wrap; the engine first makes each heading's own white space
+	   single spaces): Chrome writes a PDF's bookmarks from the heading's lines as set, and a space it collapsed at
+	   a line's end is gone from the bookmark ("so thatit must wrap", measured). */
+	white-space: pre-wrap;
+	text-wrap: balance;
+	scroll-margin-top: 0;
+}
+/* A part of a heading with a white space of its own (a flashcard's title: the site sets it) keeps that space too: on 59
+   pages of one site 336 of the 340 titles that wrap had lost 456 spaces in their bookmarks. The engine marks such parts:
+   a rule for every child of a heading is asked of every element of a page, 160 000 on one. */
+html[data-pe] .theme-doc-markdown [data-pe-spaces] { white-space: pre-wrap !important; }
+html[data-pe] .theme-doc-markdown h2 {
+	font-size: var(--pe-h2-size) !important;
+	line-height: 1.2 !important;
+	font-weight: 600 !important;
+	letter-spacing: -0.012em;
+	margin: var(--pe-h2-above) 0 var(--pe-h2-below) !important;
+	padding-top: var(--pe-h2-pad);
+	border-top: 0.5pt solid var(--pe-hair);
+}
+/* A main section that opens a sheet has the running head's rule right above it: it drops its own (the engine
+   marks it once the sheets are counted). Only the rule's colour goes: its width and the padding stay, so the mark
+   changes nothing in the heading's box. (The mark used to take the rule and most of the padding away, about
+   17px; the heading then fitted at the foot of the sheet before, lost its mark there and came back to the sheet
+   top with its rule under the running head's, for good: 4 doubled rules on a long tutorial page on Letter, 8 on A4, 16 with the
+   contents off. The padding kept also keeps the inset a heading at a sheet top needs: with less than 3pt Chrome
+   writes its bookmark twice, "2 2 Section 02Section 02".) */
+html[data-pe] .theme-doc-markdown h2[data-pe-top] { border-top-color: transparent; }
+/* Headings below the main sections keep the same small inset at their top as one that opens a sheet (above), taken
+   out of their margin so the space between blocks is the same: at the top of a sheet the margin is dropped and
+   without the inset their bookmark comes out doubled too (51 of 78 doubled bookmarks in a sweep of 36 pages). */
+html[data-pe] .theme-doc-markdown h3 { font-size: var(--pe-h3-size) !important; line-height: 1.25 !important; font-weight: 600 !important; margin: calc(var(--pe-h3-above) - 0.25em) 0 var(--pe-h3-below) !important; padding-top: 0.25em; }
+html[data-pe] .theme-doc-markdown h4 { font-size: var(--pe-h4-size) !important; line-height: 1.3 !important; font-weight: 600 !important; margin: calc(var(--pe-h4-above) - 0.25em) 0 var(--pe-h4-below) !important; padding-top: 0.25em; }
+html[data-pe] .theme-doc-markdown h5,
+html[data-pe] .theme-doc-markdown h6 { font-size: var(--pe-h5-size) !important; line-height: 1.3 !important; font-weight: 600 !important; color: var(--pe-ink-2) !important; margin: calc(var(--pe-h5-above) - 0.25em) 0 var(--pe-h5-below) !important; padding-top: 0.25em; }
+/* The sixth level is told from the fifth, as on screen: a step smaller and a step quieter. */
+html[data-pe] .theme-doc-markdown h6 { font-size: var(--pe-h6-size) !important; color: var(--pe-ink-3) !important; letter-spacing: 0.01em; }
+/* A page that opens with a main heading: the title block's rule is the rule above it, and on a page without a title
+   block the sheet's own edge is. */
+html[data-pe] .theme-doc-markdown h2:is([data-pe-after='title'], [data-pe-after='nothing']) { border-top: 0; padding-top: 0; margin-top: 4pt !important; }
+html[data-pe] .theme-doc-markdown h2[data-pe-after='nothing'] { margin-top: 0 !important; }
+/* A ::before that draws nothing is an anchor's offset for the screen's fixed bar: on paper it was 53px of nothing
+   above each entry of a bibliography (4 sheets where 3 do). The engine marks such a heading; one whose ::before
+   draws something keeps it. */
+html[data-pe] .theme-doc-markdown [data-pe-unseen]::before { display: none; }
+/* A heading whose section starts on a later sheet (the engine asks the sheets, numberSheets) is given
+   --pe-need: its box reaches that much further down, so it needs that room below it on its sheet (a heading
+   does not split), and what follows is pulled back up over that room. */
+html[data-pe] .theme-doc-markdown h2[data-pe-need] { padding-bottom: var(--pe-need); margin-bottom: calc(var(--pe-h2-below) - var(--pe-need)) !important; }
+html[data-pe] .theme-doc-markdown h3[data-pe-need] { padding-bottom: var(--pe-need); margin-bottom: calc(var(--pe-h3-below) - var(--pe-need)) !important; }
+html[data-pe] .theme-doc-markdown h4[data-pe-need] { padding-bottom: var(--pe-need); margin-bottom: calc(var(--pe-h4-below) - var(--pe-need)) !important; }
+html[data-pe] .theme-doc-markdown :is(h5, h6)[data-pe-need] { padding-bottom: var(--pe-need); margin-bottom: calc(var(--pe-h5-below) - var(--pe-need)) !important; }
+/* A heading with nothing under it (the next thing that prints is a heading of its level or a higher one, or the
+   text ends) is an entry in a list of headings, not the head of a text: nothing holds it to what comes next, and it
+   asks for no room below it (by --pe-need above, or in Firefox by _firefox.scss). A page that is one long list of
+   headings was otherwise a chain that would not break: its first sheet stayed half empty; and the last heading of a
+   page took the list above it to the next sheet, for the references under it. The space below it is the larger one
+   above what follows. */
+html[data-pe] .theme-doc-markdown :is(h2, h3, h4, h5, h6)[data-pe-bare] { break-after: auto; padding-bottom: 0; margin-bottom: 0 !important; }
+/* Such headings one after another are set as that list: the entries close up, and only the first main heading of
+   a run keeps the rule above it (eight main headings with nothing under them, each with a rule and 40pt around
+   it, took two sheets, the second with one heading on it; 16 outline pages went from 82 sheets to 63). The first
+   one under its section's heading closes up too, and so does the heading a run ends with, whatever is under it: "1"
+   and "2" stood close together, and "3" right below them with a rule above it and all the room of a new section. */
+html[data-pe] .theme-doc-markdown h2[data-pe-after='bare'] { border-top: 0; padding-top: 3pt; margin-top: 3pt !important; }
+html[data-pe] .theme-doc-markdown :is(h3, h4, h5, h6)[data-pe-after] { margin-top: 1pt !important; }
+/* Never one entry of such a list alone at a sheet's foot or head: the first two stay together and so do the last
+   two, as in the contents list. */
+html[data-pe] .theme-doc-markdown [data-pe-before='bare']:not([data-pe-after='bare']) { break-after: avoid; }
+html[data-pe] .theme-doc-markdown [data-pe-bare][data-pe-after='bare']:not([data-pe-before='bare']) { break-before: avoid; }
+
+/* A section's number is real text in the heading (a span from the engine, with a space after it), not
+   generated content: a PDF's bookmarks and its tags for screen readers are made from a heading's text, and
+   measured, a number drawn by CSS is missing from Chrome's and glued to the words in Firefox's ("1Guideposts"). */
+html[data-pe] .theme-doc-markdown :is(h2, h3) > .pe-hnum {
+	color: var(--pe-accent);
+	font-weight: 500;
+	font-feature-settings: 'tnum';
+	margin-right: var(--pe-num-space, 0.3em);
+	margin-left: calc(-1 * var(--pe-num-hang, 0em));
+	white-space: pre;
+}
+html[data-pe] .theme-doc-markdown h3 > .pe-hnum { color: var(--pe-ink-3); font-weight: 400; }
+/* A numbered heading that wraps goes on under its words, not under its number (609 of 2202 numbered headings wrap
+   on one site's 104 pages): the heading is set in by the room its number takes, which the engine measures
+   (--pe-num-hang, in em of the heading), and the number stands out by as much (above; a text-indent would be handed
+   down to the inline blocks of a formula in the heading). */
+html[data-pe] .theme-doc-markdown :is(h2, h3)[data-pe-num] { padding-left: var(--pe-num-hang, 0em); }
+/* Each main section on a new sheet, when the reader asks for it; no main heading has a rule above it then, and each
+   keeps the 3pt inset of a heading that opens a sheet (without it 50 of 219 bookmarks of one page came out doubled).
+   A heading with nothing under it is no section to fill a sheet with: what comes after it goes on below it (eight
+   such headings on a page were eight sheets, thirty were thirty). */
+html[data-pe][data-pe-breaks='section'] .theme-doc-markdown h2 { border-top: 0; padding-top: 3pt; }
+html[data-pe][data-pe-breaks='section'] .theme-doc-markdown h2:not([data-pe-after='bare']) { break-before: page; margin-top: 0 !important; }
+html[data-pe][data-pe-breaks='section'] .theme-doc-markdown .pe-toc + h2,
+html[data-pe][data-pe-breaks='section'] .theme-doc-markdown h2[data-pe-first] { break-before: auto; }

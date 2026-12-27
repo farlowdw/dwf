@@ -131,7 +131,7 @@ test('--check says what a leave does, changes nothing, and exits 0', (t) => {
   const { status, stdout } = leave(site, '--check');
   assert.equal(status, EXIT.OK, stdout);
   assert.match(stdout, /^info remote\s+the leave removes the shared remote, /m);
-  assert.match(stdout, /^info scripts\s+11 shared npm lines: the leave takes them out in one commit$/m);
+  assert.match(stdout, /^info scripts\s+13 shared npm lines: the leave takes them out in one commit$/m);
   assert.match(stdout, /^info mount\s+shared\/ stays as ordinary files/m);
   assert.match(stdout, /shared:leave can run here$/m);
   assert.deepEqual(facts(fixture, site), before);
@@ -167,7 +167,7 @@ test('a site whose remote went by hand finishes its leave with the lines alone',
   fixture.git(['remote', 'remove', 'shared'], site);
   const { status, stdout } = leave(site);
   assert.equal(status, EXIT.OK, stdout);
-  assert.match(stdout, /11 shared npm lines taken out of package\.json/);
+  assert.match(stdout, /13 shared npm lines taken out of package\.json/);
   assert.doesNotMatch(stdout, /remote removed/);
   assert.deepEqual(sharedLinesOf(site), []);
 });
@@ -197,7 +197,7 @@ test('a changed tracked file, another branch and an open merge fail --check, and
   assert.match(leave(site, '--check').stdout, /^FAIL open\s+a merge is still open {2}\(fix: /m);
   assert.equal(leave(site).status, EXIT.REFUSED);
   assert.equal(remoteOf(fixture, site), fixture.hub);
-  assert.equal(sharedLinesOf(site).length, 11, 'the lines stay');
+  assert.equal(sharedLinesOf(site).length, 13, 'the lines stay');
 });
 
 test('a commit that stops puts package.json back, keeps the remote, and exits 5', (t) => {

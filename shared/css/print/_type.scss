@@ -1,0 +1,199 @@
+/* print/_type.scss — the article as type: its face, size, leading and inks; paragraphs (never one line left
+   alone at a sheet's foot or top, and none of two or three lines split); links (no underline; a section's number or a reference's number
+   after them); quotations; what a piece of text stays on the sheet with; a rule between sections.
+
+   HOW TO CHANGE IT
+     The size of running text: --pe-base (_tokens.scss, by text size); the leading: --pe-leading; the space under
+     a paragraph: --pe-gap. An ink: _tones.scss. Which text is kept with what follows it, and which is free, the
+     engine decides (measure/keeps.js) and marks; what a mark does is the break rules here.
+*/
+
+/* The slash of the classic face where that is Apple's Palatino: its Roman gives the sign 0.606em, with 0.136em of
+   white on each side, and "and/or" printed as "and / or" (the slashes of its Italic and its Bold are 0.296em wide,
+   Windows's Roman's 0.32em). So the upright text takes the Italic's, by the names only Apple's files have, for this
+   one sign: no file is fetched, and where no face of that name is installed the rule does nothing and the next
+   family of --pe-serif sets the sign as before. */
+@font-face { font-family: 'pe-slash'; src: local('Palatino-Italic'); font-weight: 400; font-style: normal; unicode-range: U+2F; }
+@font-face { font-family: 'pe-slash'; src: local('Palatino-Bold'); font-weight: 700; font-style: normal; unicode-range: U+2F; }
+@font-face { font-family: 'pe-slash'; src: local('Palatino-Italic'); font-weight: 400; font-style: italic; unicode-range: U+2F; }
+@font-face { font-family: 'pe-slash'; src: local('Palatino-BoldItalic'); font-weight: 700; font-style: italic; unicode-range: U+2F; }
+/* The family is named once more here, in a plain declaration on an element that no page has. The sites' CSS
+   minifier takes a face that only a custom property names (--pe-serif) for unused and drops its rules: every
+   production build printed "and / or" again, while the dev server and every test, which read this file as it is
+   written, showed the cure. (__tests__/print-css-built.test.mjs runs the minifiers and counts the rules.) */
+html[data-pe] pe-slash-kept { font-family: 'pe-slash'; }
+
+html[data-pe] article:not(.markdown *) {
+	color: var(--pe-ink);
+	font-family: var(--pe-text);
+	font-size: var(--pe-base);
+	line-height: var(--pe-leading);
+	font-kerning: normal;
+	font-variant-numeric: proportional-nums;
+	/* No fi/fl ligatures on paper: a PDF made by Firefox has no text behind a ligature, so "specifies" could be
+	   neither found nor copied (measured: 14% of the page's words). Two letters cost nothing to read. */
+	font-variant-ligatures: no-common-ligatures;
+	text-rendering: optimizeLegibility;
+	-webkit-font-smoothing: antialiased;
+	print-color-adjust: exact;
+	-webkit-print-color-adjust: exact;
+}
+html[data-pe] .theme-doc-markdown { font-size: 1em; color: var(--pe-ink); }
+html[data-pe] .theme-doc-markdown p,
+html[data-pe] .theme-doc-markdown li {
+	font-size: 1em;
+	line-height: var(--pe-leading);
+	orphans: 2;
+	widows: 2;
+	text-wrap: pretty;
+}
+/* A piece of text of two or three lines is never split (the engine marks it by its height, data-pe-solid): the
+   browser gives the first sheet its two lines and lets a third go over alone, and it tears the last line off a
+   short sentence that leads into a block at the head of a list item or a box. So is a paragraph that holds a
+   picture among its words. */
+html[data-pe] .theme-doc-markdown [data-pe-solid] { break-inside: avoid; }
+html[data-pe] .theme-doc-markdown p { margin: 0 0 var(--pe-gap) !important; }
+/* What a component writes straight into the text, with no paragraph around it, is parted from what follows as a paragraph
+   is: a link, a few words, a picture in a plain block. The line under it followed at the distance of its own second line
+   and read as a part of it (/docs/print-lab/mdx/; the picture on sheet 2 of /docs/references/pg-exercises touched the
+   text under it). A plain block has the space under it; what stands in a line cannot have one, so there what follows has
+   it above. Bare words are no element: no rule here can ask for them. (A picture that is itself a piece of the text is
+   left out: the repair of a hole does not know it for a picture, and 9pt more under one left a third of a sheet empty.)
+   What prints nothing parts nothing: an empty anchor on a line of its own is a place to link to (the engine marks it
+   data-pe-empty), and under a heading it pushed the heading's text 12px away for 8 (14 headings of the analysis site);
+   an empty plain block did the same. */
+html[data-pe] .theme-doc-markdown > div:not(:is([class], [style], :empty)) { margin-bottom: var(--pe-gap); }
+html[data-pe] .theme-doc-markdown > :is(a, span:not(.katex-display)):not([data-pe-empty]) + p,
+html[data-pe] .theme-doc-markdown > :is(a, span:not(.katex-display)):not([data-pe-empty]) + ul,
+html[data-pe] .theme-doc-markdown > :is(a, span:not(.katex-display)):not([data-pe-empty]) + ol { margin-top: var(--pe-gap) !important; }
+
+html[data-pe] .theme-doc-markdown strong { font-weight: 600; }
+html[data-pe] .theme-doc-markdown a { color: var(--pe-accent) !important; text-decoration: none !important; }
+/* The number of the section a link leads to is one piece, wherever the link stands. In a link that sets its parts
+   side by side (an entry of an index: a number, the words) it is one more part; where the words may break anywhere
+   it was squeezed beside two lines of them, and its sign stood above its digits. */
+html[data-pe] .theme-doc-markdown a[data-pe-sec]::after {
+	content: '\00a0§' attr(data-pe-sec);
+	flex: none;
+	white-space: nowrap;
+	font-size: 0.82em;
+	color: var(--pe-ink-3);
+	font-feature-settings: 'tnum';
+}
+/* So is the number of a note, where the links are printed as notes. Its line has no height, so that it parts no lines of
+   the text: squeezed in a link that sets its parts side by side, its two digits were printed over each other. */
+html[data-pe] .theme-doc-markdown a[data-pe-ref]::after {
+	content: attr(data-pe-ref);
+	flex: none;
+	white-space: nowrap;
+	font-size: 0.62em;
+	font-weight: 600;
+	vertical-align: super;
+	line-height: 0;
+	margin-left: 1pt;
+	color: var(--pe-ink-3);
+}
+/* But not in a cell that may be cut anywhere (data-pe-break), the last resort of a table that is wider than its sheet:
+   there the number may be cut as the words may. Kept whole it held its column open: a made-up table of twenty columns
+   of links stood 810px wide on a sheet of 663, so that every sheet of the page was printed smaller, and sixteen such
+   columns beside one of plain words left that one 20px and tore its words. The digits of a note that is cut there need
+   lines of some height: one stands under the other then, and no line of the cell is higher for it. */
+html[data-pe] .theme-doc-markdown table [data-pe-break] a[data-pe-sec]::after,
+html[data-pe] .theme-doc-markdown table [data-pe-break] a[data-pe-ref]::after { flex: 0 1 auto; white-space: normal; }
+html[data-pe] .theme-doc-markdown table [data-pe-break] a[data-pe-ref]::after { line-height: 1; }
+html[data-pe] .theme-doc-markdown blockquote {
+	margin: 2pt 0 var(--pe-gap) 0 !important;
+	padding: 1pt 14pt 1pt 14pt !important;
+	border: 0 !important;
+	border-left: 1.5pt solid var(--pe-ink) !important;
+	color: var(--pe-ink-2) !important;
+	background: none !important;
+	box-shadow: none !important;
+	font-size: 1em !important;
+}
+html[data-pe] .theme-doc-markdown blockquote p { font-size: 1em !important; line-height: var(--pe-leading-quote) !important; color: var(--pe-ink-2) !important; }
+html[data-pe] .theme-doc-markdown blockquote > :last-child { margin-bottom: 0 !important; }
+/* (nor under the caption of a picture that ends one: the quotation's bar ran on 12pt below the last word) */
+html[data-pe] .theme-doc-markdown blockquote > :last-child > figcaption:last-child { margin-bottom: 0 !important; }
+/* What a piece of text stays on the sheet with is the engine's to say (measure/keeps.js): a paragraph that
+   announces what prints after it (a colon at its end, a single line before a block, a sentence that runs on into its
+   formula, the words before a picture) goes where that goes, and so does one line alone under a heading; every
+   other paragraph may end its sheet. (Any paragraph before a listing, a list or a box was held to it here: a
+   heading, its paragraph and the list under it then moved over as one piece.) */
+html[data-pe] .theme-doc-markdown [data-pe-next] { break-after: avoid; }
+/* What stands between two blocks and draws nothing (an empty anchor, the place of a margin note) is made a block
+   of no size that goes with the block after it. As the line of nothing it was it took the keep of the heading
+   before it, and the text went over to the next sheet alone; a link still finds it, and nothing moves. A line
+   break there is an empty line, and goes. (The :not() outweighs the page mark's own rule, _page.scss. No width:
+   the measure takes what has one for a block that prints.)
+   Its keep is a rule of its own that weighs nothing (:where()). An empty block is also how a page break is written
+   into a text, and where a class asks for that break the keep outweighed it: the text went on on the same sheet. So
+   any rule of the site's own for the break after such a block comes before the keep, one for paper alone too. */
+html[data-pe] .theme-doc-markdown [data-pe-empty]:not(#pe-a) { display: block !important; width: 0; }
+html[data-pe] .theme-doc-markdown br[data-pe-empty]:not(#pe-a) { display: none !important; }
+:where(html[data-pe] .theme-doc-markdown [data-pe-empty]) { break-after: avoid; }
+/* One that stands right before a block that opens a new sheet by a rule (a main heading, with each section on a
+   new sheet) has NO BOX. As a block of no size it stood under the space of the block before it; where that block
+   ended at the very foot of a sheet it stood on the next one alone, and the heading opened one more: a blank
+   sheet in the middle of the print (measure/keeps.js > opensSheet has the figures). In a line, without its
+   space, out of the flow or as a float it did the same. Nothing moves by it: the heading begins its sheet at the
+   top either way. What it costs: a link on the same page that points at such an anchor finds nothing in the PDF. */
+html[data-pe] .theme-doc-markdown [data-pe-empty='gone']:not(#pe-a):not(#pe-b) { display: none !important; }
+
+/* A term stays with its description. */
+html[data-pe] .theme-doc-markdown dt { break-after: avoid; }
+/* A paragraph that is only a bold label ("Output:"), or only a title set in bold and italics, announces the
+   block under it and stays with it (the engine marks it: CSS cannot tell a lone label from a paragraph that
+   merely starts in bold). */
+html[data-pe] .theme-doc-markdown p[data-pe-lead] { break-after: avoid; }
+
+/* An author's rule printed twice when it fell on a sheet break: a box of no height whose 0.6pt edge lay on the
+   break was painted at the foot of one sheet and again at the top of the next. So the line stands inside a box,
+   2pt clear of both of its edges (clear borders), and the box is kept whole: it lands on one sheet only and never
+   on the break itself. The line is the edge of a ::before: as the fill of a 0.6pt box, Chrome's PDF left out more
+   than one in four, their space kept (77 of 267 on three sites); drawn as an edge it paints them all.
+   A rule that would print as a second line is left out (the engine: furniture/neighbours.js). One the engine finds
+   at a sheet's very foot or head, where it parts nothing, loses its ink (data-pe-edge): its ink only, so that the
+   mark, which is written after the last measure, moves nothing. Its room goes by itself, below. */
+html[data-pe] .theme-doc-markdown hr {
+	border: 0;
+	border-block: 2pt solid transparent;
+	height: auto;
+	margin: var(--pe-rule-gap) 0;
+	background: none;
+	overflow: visible;
+	break-inside: avoid;
+}
+html[data-pe] .theme-doc-markdown hr::before { content: ''; display: block; border-top: 0.6pt solid var(--pe-hair-2); }
+html[data-pe] .theme-doc-markdown hr[data-pe-edge]::before { border-top-color: transparent; }
+/* The room of a rule at a sheet's head. A sheet break drops the space above the block that opens the next sheet and
+   nothing else: the rule's own box and the space under it stayed, and the text after it stood 21px lower than on any
+   other sheet (/docs/references/katex/, sheet 4). So on paper a rule is a block of no size, and its whole room is one
+   space above it, which the break drops: the gap twice, and the 5px the box had. Everywhere else what follows stands
+   where it stood.
+   The line hangs in the middle of that space, also where a sheet's spaces are drawn smaller to bring a block back
+   (measure/holes.js writes another margin-top on the rule): the ::before takes that margin over, is by so much less
+   than the room and 1px high, and goes up by half of what the rule has.
+   In Chrome alone, where the engine finds the rules at a sheet's edge: without the mark the line of one would hang over
+   the edge. On paper alone, as a block of no size is nothing to what reads the page before (neighbours.js). And not on
+   a landscape sheet, where Chrome shrinks every sheet for a box set by position (_landscape.scss).
+   And not a rule that ends a box (a tab's panel, a quotation, a note, a dropdown): nothing follows it there, so the half
+   of its room that stands for the space under it must go with the box's own rule for its last child, as it did; as a
+   block of no size it kept it, 12pt too much, and where the box ends without a padding the space ran out through its
+   foot and took the line along (78 panels of /docs/references/pg-exercises printed open: two sheets more, two holes). */
+@media print {
+	@supports not ((-moz-appearance: none) or (font: -apple-system-body)) {
+		html[data-pe] .theme-doc-markdown hr:not(:is(:last-child, .pe-land *)) {
+			position: relative;
+			height: 0;
+			border-block: 0;
+			margin: calc(2 * var(--pe-rule-gap) + 5px) 0 0;
+		}
+		html[data-pe] .theme-doc-markdown hr:not(:is(:last-child, .pe-land *))::before {
+			position: absolute;
+			inset: calc(-6px - 2 * var(--pe-rule-gap)) 0 0;
+			margin-top: inherit;
+			transform: translateY(calc(150% - 3.5px - var(--pe-rule-gap)));
+		}
+	}
+}

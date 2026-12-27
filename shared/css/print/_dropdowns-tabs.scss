@@ -1,0 +1,380 @@
+/* print/_dropdowns-tabs.scss — what opens and closes on screen: a dropdown of the shared DropDownIC kind, any other
+   part a component keeps shut, and a <details> (open on paper, or as the reader left it, data-pe-details; one that
+   prints shut stays with the block it belongs to), and tabs, which become panels one under the other (all of them,
+   or the one shown, data-pe-tabs), joined by one rule, each under a strip that names all the tabs of its set and marks
+   its own; a ruled box broken over two sheets has its rule painted only where there is text. Last, a book's page mark
+   that stands between two blocks: its words in the margin beside the first line of the block after it.
+
+   HOW TO CHANGE IT
+     The space under a summary: --pe-summary-gap; under a panel and under the strip over it: --pe-panel-gap and
+     --pe-panel-label-gap; the type of a tab's name and the space between it and the strip's line: --pe-tab-size and
+     --pe-tab-pad (_tokens.scss). What stands in a strip is made by the engine (forms/tabs.js); its look, and what
+     keeps it with its panel, is said at .pe-tabs-strip (for Firefox in _firefox.scss). The rule beside the panels:
+     border-left in the panel rule (and in the note on tabs the page does not hold, which continues it). A shut
+     <details> and a shut part of a site's own component must look the same: the sign and the note are written in
+     both sections. What a shut one is kept with is marked by the engine (forms/details.js: data-pe-tied,
+     data-pe-stub, data-pe-leads), and so is the line a page mark stands beside (forms/page-marks.js:
+     data-pe-margin, data-pe-moved); a page mark in a line of text is in _page.scss, and the two must look the same.
+     The hashed class names of DropDownIC: selectors.js > shared.
+*/
+
+/* ---------------------------------------------------------------- DropDownIC */
+
+/* A dropdown of the shared DropDownIC kind: a trigger, which says itself whether it is open (aria-expanded), and
+   right after it a panel, which holds a clip, which holds the box. The panel and the box are reached from the
+   trigger, by their tag: a selector that ends in a piece of a hashed class name is tried on every element that
+   has a class, and six of them took a twentieth of every restyle of a page of 160 000 elements. (Where such a
+   name must come last, a rare attribute stands after it: Chrome files a rule under the last attribute of its
+   last part, and tries it only on the elements that have that one.) */
+
+/* Its own stylesheet opens every one in print media only, so the studio's preview would show them shut and the
+   "as the reader left them" choice would not reach them: both are set here, for the preview and the paper alike. */
+html[data-pe][data-pe-details='open'] .theme-doc-markdown [class*='trigger_'][aria-expanded] + div { display: grid !important; grid-template-rows: 1fr !important; transition: none !important; }
+html[data-pe][data-pe-details='open'] .theme-doc-markdown [class*='trigger_'][aria-expanded] + div > div > div { opacity: 1 !important; transition: none !important; }
+html[data-pe][data-pe-details='asis'] .theme-doc-markdown [class*='trigger_'][aria-expanded='false'] + div { display: none !important; }
+/* A shut one prints as a shut part does (the next section). The dashed underline (its colours are the component's own
+   knobs) and the arrow say "press here", and paper has nothing to press. An open one keeps both: its box is right
+   below. */
+html[data-pe][data-pe-details='asis'] .theme-doc-markdown [class*='trigger_'][aria-expanded='false'] { --ddic-underline: transparent; --ddic-underline-hover: transparent; }
+html[data-pe][data-pe-details='asis'] .theme-doc-markdown [class*='trigger_'][aria-expanded='false'] > [class*='title_'] [class*='arrow_'][aria-hidden='true'] { display: none; }
+/* Open on paper, its box is a quiet frame, not a tinted panel, and stays with the line that opens it: a frame
+   alone at a sheet's head belongs to nothing. */
+html[data-pe] .theme-doc-markdown [class*='trigger_'][aria-expanded] + div { break-before: avoid; }
+html[data-pe] .theme-doc-markdown [class*='trigger_'][aria-expanded] + div > div > div {
+	background: none !important;
+	border: 0.75pt solid var(--pe-hair) !important;
+	border-radius: 3pt !important;
+	box-shadow: none !important;
+}
+/* The space under what it holds is the box's own padding, the same as above it: the last block's margin, which
+   the edition sets on every block, came on top (25px under the text against 13px over it). */
+html[data-pe] .theme-doc-markdown [class*='trigger_'][aria-expanded] + div > div > div {
+	> p:last-child,
+	> ul:last-child,
+	> ol:last-child,
+	> dl:last-child,
+	> div:last-child,
+	> table:last-child,
+	> figure:last-child,
+	> details:last-child,
+	> blockquote:last-child,
+	> .katex-display:last-child { margin-bottom: 0 !important; }
+}
+
+/* ---------------------------------------------------------------- a part of a component that prints shut */
+
+/* It prints as a shut <details> does (the next section), so that it reads as a part that is closed and not as a label whose
+   text was lost (583 on seven pages did): the same sign, the same note, and where it has a box to itself the same
+   line with a rule beside it. The marks are the engine's (forms/closed.js): data-pe-folded holds the note's words, on
+   the trigger of a DropDownIC or on any control that says it is closed; data-pe-folded-row is the box a dropdown has
+   to itself.
+   In a sentence the words keep the sentence's own weight and ink, and the note stands in brackets: bare, it reads on as
+   a part of the sentence. The sign is a line's own box with nothing but borders, held to the first word by the joiner
+   in it: a line may break after an inline-block, which then stands alone at its end. (What a component draws of its
+   own in the two places goes first.) */
+html[data-pe] .theme-doc-markdown [data-pe-folded]::before {
+	all: unset;
+	content: '\2060';
+	margin: 0 2.2pt 0 1.8pt;
+	border: 0 solid transparent;
+	border-width: 3.2pt 0 3.2pt 4.6pt;
+	border-left-color: var(--pe-ink-3);
+	font-size: 0;
+	line-height: 0;
+	vertical-align: 3.6pt;
+}
+/* (The note is one piece, and stays with the word before it: its words are not parted by a line's end, and it does
+   not stand on a line alone. "collapsed on this" ended a line and "print" stood alone under it, on the public
+   window-functions page.) */
+html[data-pe] .theme-doc-markdown [data-pe-folded]::after { all: unset; content: ' (' attr(data-pe-folded) ')'; font: 400 0.8em/1 var(--pe-sans); color: var(--pe-ink-3); white-space: nowrap; }
+/* (Its margins win by weight and not by !important: the last thing in a note box or a quotation has none under it.) */
+html[data-pe] .theme-doc-markdown [data-pe-folded-row] {
+	margin: 4pt 0 var(--pe-gap);
+	padding-left: 10pt;
+	border-left: 1.5pt dotted var(--pe-hair-2);
+	font-size: 1.02em;
+	font-weight: var(--pe-medium);
+	line-height: 1.35;
+	color: var(--pe-ink-2);
+	break-inside: avoid;
+}
+html[data-pe] .theme-doc-markdown [data-pe-folded-row] > [data-pe-folded]::before,
+html[data-pe] .theme-doc-markdown [data-pe-folded-bare='line'][data-pe-folded]::before { margin: 0 5pt 0 0; }
+html[data-pe] .theme-doc-markdown [data-pe-folded-row] > [data-pe-folded]::after,
+html[data-pe] .theme-doc-markdown [data-pe-folded-bare='line'][data-pe-folded]::after { content: attr(data-pe-folded); margin-left: 7pt; }
+/* A control the edition knows nothing of but what it says of itself: words in their place and in the type around them,
+   with none of the look of a thing to press (a fill, a frame, a line under it, an arrow, the width of a bar). One whose
+   part "open" has opened gets the open dropdown's sign. */
+html[data-pe] .theme-doc-markdown [data-pe-folded-bare] {
+	display: inline !important;
+	width: auto !important;
+	min-width: 0 !important;
+	padding: 0 !important;
+	border: 0 !important;
+	background: none !important;
+	box-shadow: none !important;
+	font: inherit !important;
+	text-align: inherit !important;
+	text-decoration: none !important;
+	color: inherit !important;
+	opacity: 1 !important;
+}
+/* (The mark is named twice in the two rules below, for its weight: each has to beat the rule above, which weighs what
+   a single mark weighs, and won only by standing later. A built site's minifiers move rules: there an open control
+   had the weight of the text around it. A rule that wins over another must weigh more:
+   lib/print/__tests__/print-css-order.test.mjs.) */
+html[data-pe] .theme-doc-markdown [data-pe-folded-bare='line'][data-pe-folded-bare] { font-weight: var(--pe-medium) !important; color: var(--pe-ink-2) !important; }
+html[data-pe] .theme-doc-markdown [data-pe-folded-bare='open'][data-pe-folded-bare] { font-weight: 600 !important; }
+html[data-pe] .theme-doc-markdown [data-pe-folded-bare='open']::before {
+	all: unset;
+	content: '\2060';
+	margin: 0 5pt 0 0;
+	border: 0 solid transparent;
+	border-width: 4.6pt 3.2pt 0;
+	border-top-color: var(--pe-ink-3);
+	font-size: 0;
+	line-height: 0;
+	vertical-align: 1.2pt;
+}
+html[data-pe] .theme-doc-markdown [data-pe-folded-bare] svg { display: none !important; }
+/* What a component holds such a control's words in (a box, a heading, a span) stands in the control's line: a box in it
+   parted the sign, the words and the note into three lines. The form marks each (forms/closed.js > lineUp). */
+html[data-pe] .theme-doc-markdown [data-pe-folded-in] { display: inline !important; margin: 0; padding: 0 !important; font: inherit !important; color: inherit !important; }
+/* An entry of the contents is the words of its heading and no more: the copy of a heading that holds a control has the
+   control's marks, and neither the sign nor the note is drawn there. */
+html[data-pe] .theme-doc-markdown .pe-toc [data-pe-folded]::before, html[data-pe] .theme-doc-markdown .pe-toc [data-pe-folded]::after,
+html[data-pe] .theme-doc-markdown .pe-toc [data-pe-folded-bare]::before { content: none; }
+/* (named twice: it has to beat the two rules of a control's weight above, which name their mark twice themselves) */
+html[data-pe] .theme-doc-markdown .pe-toc [data-pe-folded-bare][data-pe-folded-bare] { font-weight: inherit !important; color: inherit !important; }
+/* The part such a control names, where the page holds it: closed on the screen is closed on paper, and "open" lets it and
+   the boxes around it out of whatever a component folds them with (not displayed, no height, a grid row of none). */
+/* (The mark named twice, for its weight: a closed part that is itself such a control, or stands inside the one that
+   names it, is told to stand in the line by rules that weigh what a single mark weighs. In a built site they stood
+   later, and the closed part was printed.) */
+html[data-pe] .theme-doc-markdown [data-pe-folded-part='shut'][data-pe-folded-part] { display: none !important; }
+html[data-pe] .theme-doc-markdown [data-pe-folded-part~='open'] {
+	height: auto !important;
+	max-height: none !important;
+	grid-template-rows: none !important;
+	overflow: visible !important;
+	visibility: visible !important;
+	opacity: 1 !important;
+}
+html[data-pe] .theme-doc-markdown [data-pe-folded-part~='block'] { display: revert !important; }
+
+/* ---------------------------------------------------------------- dropdowns (<details>) */
+html[data-pe] .theme-doc-markdown details {
+	margin: 4pt 0 var(--pe-gap) !important;
+	padding: 0 0 0 10pt !important;
+	background: none !important;
+	border: 0 !important;
+	border-left: 1.5pt solid var(--pe-hair-2) !important;
+	border-radius: 0 !important;
+	box-shadow: none !important;
+	color: var(--pe-ink) !important;
+	--docusaurus-details-decoration-color: transparent;
+}
+/* (The title stays with its text. In a dropdown that prints closed the title is the last thing drawn, and by its styles
+   alone the keep would run on out of the box and tie the dropdown to the block after it. It does not: the browser lays
+   the closed text's own box, ::details-content, after the title, of no height, and the keep ends there. Of 325 closed
+   ones on 18 pages 74 end their sheet with the next block overleaf, and nothing moves with the keep taken off.) */
+html[data-pe] .theme-doc-markdown details > summary {
+	display: block !important;
+	list-style: none !important;
+	padding: 0 !important;
+	margin: 0 0 var(--pe-summary-gap) !important;
+	font-weight: 600;
+	font-size: 1.02em;
+	line-height: 1.35;
+	color: var(--pe-ink) !important;
+	cursor: default;
+	break-after: avoid;
+}
+html[data-pe] .theme-doc-markdown details > summary::-webkit-details-marker { display: none; }
+html[data-pe] .theme-doc-markdown details > summary::marker { content: ''; }
+html[data-pe] .theme-doc-markdown details > summary::before {
+	content: '' !important;
+	position: static !important;
+	display: inline-block !important;
+	width: 0 !important;
+	height: 0 !important;
+	margin: 0 5pt 1.2pt 0 !important;
+	border: 0 solid transparent !important;
+	border-width: 4.6pt 3.2pt 0 3.2pt !important;
+	border-top-color: var(--pe-ink-3) !important;
+	transform: none !important;
+}
+/* "Open all" needs no script and changes no state: the closed block's own content box is shown (the browser's
+   ::details-content, then Docusaurus's inner box, which carries display:none inline). Where a browser has no
+   ::details-content, the engine sets the open attribute for the print and takes it off after. */
+html[data-pe][data-pe-details='open'] .theme-doc-markdown details::details-content { content-visibility: visible !important; display: block !important; height: auto !important; }
+html[data-pe][data-pe-details='open'] .theme-doc-markdown details > div,
+html[data-pe] .theme-doc-markdown details[open] > div {
+	display: block !important;
+	height: auto !important;
+	overflow: visible !important;
+}
+html[data-pe] .theme-doc-markdown details :where(div):not(:not([class*='collapsibleContent'])) { border: 0 !important; margin: 0 !important; padding: 0 !important; }
+html[data-pe] .theme-doc-markdown details [class*='collapsibleContent'] > :last-child { margin-bottom: 0 !important; }
+/* As on screen: a block the reader left shut prints as one line that says so. */
+html[data-pe][data-pe-details='asis'] .theme-doc-markdown details:not([open]) { border-left-style: dotted !important; }
+html[data-pe][data-pe-details='asis'] .theme-doc-markdown details:not([open]) > summary { margin-bottom: 0 !important; font-weight: var(--pe-medium); color: var(--pe-ink-2) !important; }
+html[data-pe][data-pe-details='asis'] .theme-doc-markdown details:not([open]) > summary::before { border-width: 3.2pt 0 3.2pt 4.6pt !important; border-color: transparent !important; border-left-color: var(--pe-ink-3) !important; margin-bottom: 0.4pt !important; }
+html[data-pe][data-pe-details='asis'] .theme-doc-markdown details:not([open]) > summary::after { content: attr(data-pe-shut); margin-left: 7pt; font: 400 0.8em/1 var(--pe-sans); color: var(--pe-ink-3); white-space: nowrap; }
+/* That line belongs to the block before it, and so does a single short line that stands between the two: neither
+   begins a sheet (34 did on eleven pages of exercises, the line alone or the pair of them). The marks are the
+   engine's (forms/details.js). The short line's own box ends with its text: a margin inside its foot is a place
+   the browser cuts it at, and the closed one goes over alone with no rule broken; the room between the two is
+   the box's own margin instead. */
+html[data-pe] .theme-doc-markdown [data-pe-tied] { break-before: avoid; }
+html[data-pe] .theme-doc-markdown [data-pe-stub] {
+	break-inside: avoid;
+	margin-bottom: var(--pe-gap) !important;
+	p:last-child, div:last-child { margin-bottom: 0 !important; }
+}
+/* The box they follow, where it stays whole. Once such a box has ended, the browser takes the places between its
+   blocks for free ones: when the line after it does not fit, it goes back to one of them, finds the box closed
+   to it, and gives up every keep there is (10 of the 34). So the blocks in the box say themselves what the box
+   says. A quotation of four blocks or more may be divided between them, two on each side: with its heading and
+   the lines after it, it left as much as a third of a sheet empty. */
+html[data-pe] .theme-doc-markdown :is([data-pe-whole], .theme-admonition:not([data-pe-tall]))[data-pe-leads] {
+	p, ul, ol, li, div, .katex-display { break-inside: avoid; }
+	> * { p, ul, ol, li, div, .katex-display { &:not(:first-child) { break-before: avoid; } } }
+}
+html[data-pe] .theme-doc-markdown :is([data-pe-whole], .theme-admonition:not([data-pe-tall]))[data-pe-leads='whole'] {
+	> p, > ul, > ol, > div, > .katex-display { &:not(:first-child) { break-before: avoid; } }
+}
+html[data-pe] .theme-doc-markdown blockquote[data-pe-whole][data-pe-leads='parts'] { break-inside: auto; }
+html[data-pe] .theme-doc-markdown [data-pe-leads='parts'] {
+	> p, > ul, > ol, > div, > .katex-display { &:nth-child(2), &:last-child { break-before: avoid; } }
+}
+
+/* ---------------------------------------------------------------- tabs become panels */
+html[data-pe] .tabs-container { margin: 4pt 0 var(--pe-gap) !important; }
+html[data-pe] .tabs-container > ul.tabs { display: none !important; }
+/* One rule runs down the whole set, so its panels read as one thing. It is drawn on each panel, not on the box
+   that holds them all: a box split between two sheets is drawn to the foot of the first, so a panel moved whole
+   to the next sheet left the rule running on beside blank paper. The panels abut, so the rule is one line. */
+html[data-pe] .tabs-container > div:not([data-pe-gen]) { margin: 0 !important; }
+/* Which panels print is what the engine settled as the edition went on (forms/tabs.js), whatever the page does to its
+   own `hidden` meanwhile. A panel without that mark (the form switched off by the site) goes by the option. */
+html[data-pe] .tabs-container [role='tabpanel'][data-pe-panel='prints'] { display: block !important; }
+html[data-pe] .tabs-container [role='tabpanel'][data-pe-panel='out'] { display: none !important; }
+html[data-pe][data-pe-tabs='all'] .tabs-container [role='tabpanel'][hidden]:not([data-pe-panel]) { display: block !important; }
+html[data-pe] .tabs-container [role='tabpanel'] {
+	margin: 0 !important;
+	padding: 0 0 0 10pt !important;
+	border-left: 1.5pt solid var(--pe-hair-2);
+}
+/* The room between two panels belongs to the rule, so a panel has it only where another one prints under it, and the
+   last one that prints ends with its last line. That is not always the last of its set: a set may print its open tab
+   alone, and the reader may leave tabs out. (Two like listings under one another on /docs/references/docusaurus-features,
+   the first tab of two and the second: one rule ran 7pt past its listing, the other ended with it.) */
+html[data-pe][data-pe-tabs='all'] .tabs-container [role='tabpanel']:not([data-pe-tab-end]):has(~ [role='tabpanel']:not([data-pe-skip])) { padding-bottom: var(--pe-panel-room, var(--pe-panel-gap)) !important; }
+/* A panel whose next panel opens the next sheet (the engine, where the sheets can be counted): the space after
+   it is margin, which the sheet's foot drops, so its rule ends at its last line. It takes the same room.
+   The room has ONE size, whichever of the two it stands as: where the engine draws it smaller to bring a block
+   back to its sheet, it writes that size as the panel's own --pe-panel-room, and both rules read it. (It wrote
+   the margin. The block came back, so the next panel no longer opened a later sheet and the mark went; the room
+   then stood as the whole padding with the written margin under it, the block went over again, and the hole
+   that was told closed stood open: a quarter to a third of a sheet, on the public window-functions page at A4
+   with its links listed and everything open.) The property is the panel's own and is not handed down: a set of
+   tabs inside the panel keeps its own rooms. */
+html[data-pe] .tabs-container [role='tabpanel'][data-pe-tab-end] { margin-bottom: var(--pe-panel-room, var(--pe-panel-gap)) !important; }
+@property --pe-panel-room { syntax: '*'; inherits: false; }
+/* A ruled box that breaks with blank paper under its last line on a sheet (a collapsed section, a quote, a panel):
+   the engine paints its rule as a picture that leaves the blank stretch out. */
+html[data-pe] .theme-doc-markdown [data-pe-cut] { border-left-color: transparent !important; background: var(--pe-rule-cut) !important; }
+// (The picture is the box's own, asked for by the rule above alone: made known as a property that is not handed down, as
+//  _boxes.scss does for a box's frame. Written on a box that holds a whole section, a property of the page's own had the
+//  browser work out the style of everything in the box anew: of nearly every element of a page printed with its
+//  dropdowns open, once for each time the sheets were numbered. A browser that does not know such a rule hands the
+//  property down and draws the same picture.)
+@property --pe-rule-cut { syntax: '*'; inherits: false; }
+/* Tabs whose panels are made only when opened (lazy): what the page does not hold is named, not passed over.
+   The note is the edition's own, in the type of its other notes (.pe-online-text), inside the group's rule and
+   kept with its last panel. Written with the paragraph's weight, or the text's own paragraph rules win. */
+html[data-pe] .theme-doc-markdown p.pe-tabs-more { margin: 0 !important; padding: 5pt 0 0 10pt; border-left: 1.5pt solid var(--pe-hair-2); font: 400 7.6pt/1.45 var(--pe-sans); color: var(--pe-ink-2); break-before: avoid; }
+html[data-pe] .pe-tabs-more b { font-weight: 600; color: var(--pe-ink); }
+html[data-pe] .pe-tabs-more i { font-style: normal; font-family: var(--pe-mono); font-size: 0.94em; color: var(--pe-ink); }
+/* The strip over a panel (made by the engine, forms/tabs.js): the set's tabs by name, in the page's order, over a
+   hairline as wide as the panel, as the row of tabs stands on the screen. The hairline runs into the rule beside the
+   panel, so that the two are one piece, and the marked name's bar lies on it: in the accent, in ink with the ink saver.
+   The names stand on the hairline with the note at the line's far end, and the note on a line of its own over the names
+   where it has no room beside them (wrap-reverse). In a set whose names take more than one line in any case
+   (pe-tabs-long) they leave the note its place at the end of their first line, if the longest of them has room beside it:
+   there a name asks for all its words on one line, and the names together are never narrower than the longest. So a name
+   is parted only where it alone is wider than the panel. What a name holds (code, a formula, an icon, a paragraph)
+   stands inside its line, or the bar would leave the hairline.
+   With every tab printed the set's strips stand over one another. The marked name's letters are wider, so where the names
+   come to the end of a line one could stand on the first line in one strip and on the second in the next. In such a set
+   (the engine tells it by its letters: data-pe-name) each name has the same place in all strips, marked or not: under a
+   name that is not marked lies a line of no height with its words in the mark's weight, which is not drawn, and gives the
+   name that width.
+   The hairline is the strip's ground, painted before all that stands in the strip, so that the bar lies over it with
+   nothing in the strip positioned: the browser writes what is positioned into the PDF after all the plain text of the
+   sheet, and a marked name was copied out of the file without the names beside it. It is no border, because a bar that
+   reaches into the border had a dot of the panel's rule painted at the foot of the sheet before each panel that opens a
+   sheet. It is placed by the box of the strip's content: in Firefox the strip asks for room under it. And a line is as
+   high as the letters' own box in every size (1.4): at 1.3 that box began a pixel over the strip in the small and the
+   large size, and the dot was back. What a name still draws over its strip (the tip of an integral, a second accent on a
+   capital) is cut off there, less than half a point: where a strip opens a sheet it was a speck at the foot of the one
+   before. */
+html[data-pe] .pe-tabs-strip {
+	display: flex;
+	flex-wrap: wrap-reverse;
+	align-items: baseline;
+	column-gap: 14pt;
+	margin: 0 0 var(--pe-panel-label-gap) -10pt;
+	padding-left: 10pt;
+	background: linear-gradient(var(--pe-hair-2), var(--pe-hair-2)) -10pt 100% / calc(100% + 10pt) 0.75pt no-repeat content-box border-box;
+	font: 400 var(--pe-tab-size)/1.4 var(--pe-sans);
+	color: var(--pe-ink-2);
+	break-inside: avoid;
+	break-after: avoid;
+	overflow-y: clip;
+}
+html[data-pe] .pe-tabs-names { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 3pt 13pt; max-width: 100%; }
+html[data-pe] .pe-tabs-long > .pe-tabs-names { flex: 1 1 0; }
+html[data-pe] .pe-tab { max-width: 100%; padding-bottom: var(--pe-tab-pad); border-bottom: 1.5pt solid transparent; overflow-wrap: anywhere; }
+html[data-pe] .pe-tabs-long .pe-tab { width: max-content; }
+html[data-pe] .pe-tab-on { border-bottom-color: var(--pe-accent); font-weight: 600; color: var(--pe-ink); }
+html[data-pe][data-pe-tabs='all'] .pe-tab[data-pe-name]:not(.pe-tab-on)::after { content: attr(data-pe-name); display: block; height: 0; overflow: hidden; font-weight: 600; visibility: hidden; }
+html[data-pe] .pe-tab-bare { min-width: 1em; }
+html[data-pe] .pe-tab svg:not(.katex svg),
+html[data-pe] .pe-tab img:not(.katex img) { display: inline; width: auto; height: 1.1em; margin: 0; vertical-align: -0.2em; }
+html[data-pe] .pe-tab .katex { line-height: 1; }
+html[data-pe] .theme-doc-markdown .pe-tab p { margin: 0 !important; }
+html[data-pe] .theme-doc-markdown .pe-tab code { color: inherit !important; }
+html[data-pe] .pe-tabs-note { margin: 0 0 1.5pt; margin-inline-start: auto; unicode-bidi: plaintext; font-size: 0.88em; color: var(--pe-ink-3); }
+html[data-pe][data-pe-ink='gray'] .pe-tab-on { border-bottom-color: var(--pe-ink); }
+/* (a panel of bare words, in no paragraph, has no other child than its strip) */
+html[data-pe] .tabs-container [role='tabpanel'] > :last-child:not(:where(.pe-tabs-strip)) { margin-bottom: 0 !important; }
+
+/* ---------------------------------------------------------------- a page mark between two blocks */
+
+/* A book's page mark is a note in the margin (_page.scss). One that stands between two blocks gives its words to
+   the first line of the next one (the engine, forms/page-marks.js): they are drawn beside that line, in the same
+   type and at the same distance as a mark in a line of text, and go where the line goes.
+   The mark itself then has NO BOX. Left as a box of no height between two blocks, it stood on a sheet of its own
+   wherever the block before it ended at the very foot of a sheet and the block after it opened a new one (each
+   section on a new sheet): a blank sheet in the middle of the print (a review counted five such page states
+   of 4,502; four states of the sites' pages that are swept lose a sheet with the box gone). Out of the flow
+   (position: absolute) or as a float of no size it opened that sheet just the same; only no box does not. What
+   that costs: a link on the same page that points at the mark finds nothing in the PDF. Of the 277 marks on the
+   sites' pages none is linked from its own page. */
+html[data-pe] .theme-doc-markdown [data-pe-margin]::before {
+	content: attr(data-pe-margin);
+	position: absolute;
+	top: auto;
+	right: calc(100% + 8pt);
+	font: 500 6.4pt/calc(var(--pe-base) * 1.55) var(--pe-sans);
+	letter-spacing: 0.02em;
+	text-transform: none;
+	white-space: nowrap;
+	color: var(--pe-ink-3);
+}
+/* A displayed formula has no line to be level with: beside its middle. */
+html[data-pe] .theme-doc-markdown .katex-display[data-pe-margin] { position: relative; }
+html[data-pe] .theme-doc-markdown .katex-display[data-pe-margin]::before { top: 50%; transform: translateY(-50%); }
+html[data-pe] .theme-doc-markdown .page-mark[data-pe-moved] { display: none !important; }

@@ -1,0 +1,557 @@
+/* print/_preview.scss — the preview of the sheets inside the options step (shared/lib/print/preview/pager.js
+   draws it, the options step's Preview component holds it): the pane, the desk around the paper, the paper's
+   edge and shadow, the running head and foot on its margins, the turn buttons in the margins, the controls under
+   it; and, while the sheets are shown (html[data-pe-pager]), what the page itself does so that the sheet shows
+   through the pane.
+
+   THE THREE WAYS OF SHOWING (pager.js, MODES; the pane's data-mode)
+     stack    every sheet, one under the other: the pane is a real scroller (overflow-y), the pager puts a spacer
+              as tall as the stack in it and a layer that stays in view (.pe-preview-layer, sticky) holding a box
+              (.pe-preview-sheets) that it moves with the scroll, together with the page's text. In that box: the
+              desk (.pe-preview-desk, one element, with a hole for each paper drawn), the papers
+              (.pe-preview-frame[data-mode='stack'], no desk of their own) and the turn buttons.
+     sheets   one sheet at a time: one paper, whose last shadow is the desk out to the pane's edges.
+     scroll   one long column with no edges (a browser that cannot count sheets).
+   The turn buttons (.pe-preview-turner) stand in the right margin of their paper, level with the top of their
+   piece; hover or focus outlines the piece (.pe-preview-outline). They follow the dialog's light and dark look
+   (data-ui on the dialog) and take a finger's room where the dialog says touch (data-touch on the dialog).
+
+   WHY NONE OF THESE RULES IS IN @media screen
+   While the sheets are shown, the page is laid out as the measure lays it out to count the sheets: every media
+   list of every style sheet is turned to its answer on paper (screen rules off, print rules on, a width query
+   answered for the sheet's width). A rule here inside @media screen or a width query would be switched by that.
+   So the rules about the page hang on html[data-pe-pager], which the pager sets only while the sheets are on
+   screen and takes off before anything prints; the rules about the preview's own elements hang on their class
+   names, and those elements live only in the options step, which paper never shows. The transform of the sheet
+   shown changes with every turn: the pager writes it into a style element of its own, in @media screen (that
+   element comes after the turn of the media lists, and the measure's next turn switches it off with the rest).
+   Nothing here scales the layout: the transform draws the sheet smaller, the layout stays the paper's.
+
+   HOW TO CHANGE IT
+     The desk's colour: --pe-desk on .pe-preview (the reader's light mode, dark mode, and a dark sheet in dark
+     mode), from the site's grey scale (--color-gray-*, custom.scss: names that say the same in both colour
+     modes, since the page's colour mode is the sheet's tone while the edition is on). The paper's edge and shadow: .pe-preview-frame's box-shadow (its last shadow is the desk, drawn out
+     to the pane's edges; in the stack the desk is an element of its own and the papers have the first three
+     shadows only: change the two together). The head and foot: .pe-preview-head and .pe-preview-foot, which copy the margin boxes
+     the edition writes for paper (furniture/running.js): change both together. The controls: .pe-preview-bar
+     and what is in it. The turn buttons: .pe-preview-turner (its size: --pe-turner-size; its room for a finger
+     where the dialog says touch: --pe-turner-target, which its ::after centres on it); their outline:
+     .pe-preview-outline. The room between two papers of the stack is the pager's (DESK_GAP). A rule about
+     the page goes under html[data-pe][data-pe-pager], with more weight than the
+     edition's rule it must beat, never a later place: the site's minifier moves rules. No rule here names the
+     options step's own classes (its chunk has its own stylesheet; studioTurns.test.mjs checks it).
+*/
+
+/* ---------------------------------------------------------------- the page, while the sheets are shown */
+
+/* The page does not scroll under the options step: the pane shows what the pager puts there. Around the
+   column the page is the sheet's own colour; the desk is the pane's. */
+html[data-pe][data-pe-pager] {
+	overflow: hidden !important;
+}
+/* The sheet's colour is on a box of its own behind the page, not on the root: a background set on the root has
+   the browser reckon the style of every element of the page again each time the sheets are shown or taken
+   down (by test, a twelfth of a second on a page of 80 sheets of formulas; the box costs nothing). */
+html[data-pe][data-pe-pager]::before {
+	content: '' !important;
+	display: block !important;
+	position: fixed !important;
+	inset: 0 !important;
+	z-index: -1 !important;
+	margin: 0 !important;
+	border: 0 !important;
+	background: var(--pe-sheet, #fff) !important;
+	pointer-events: none !important;
+}
+html[data-pe][data-pe-pager] body {
+	background: transparent !important;
+}
+/* One long column, where the breaks are not known (pager.js, MODES.scroll): the measure's columns undone. */
+html[data-pe][data-pe-pager='scroll'] {
+	height: auto !important;
+}
+html[data-pe][data-pe-pager='scroll'] body {
+	column-width: auto !important;
+	column-count: auto !important;
+	height: auto !important;
+}
+/* ...and a landscape sheet's columns too (measure/landscape.js): its piece is shown in the long column, and the
+   room the measure keeps after it for its sheets (an empty block) goes. */
+html[data-pe][data-pe-pager='scroll'] .pe-land-body {
+	width: auto !important;
+	height: auto !important;
+	column-width: auto !important;
+	column-count: auto !important;
+}
+html[data-pe][data-pe-pager='scroll'] .pe-land[data-pe-land-i]::after {
+	display: none !important;
+}
+/* The options step stays on screen. On paper the edition hides everything on <body> beside the site's root
+   (print/_page.scss), and while the sheets are shown that paper rule is on; the element under <body> that holds
+   the preview keeps the browser's own display. (Its own look goes on an element inside it.) Its backdrop is
+   clear: the sheet is seen through it. The pager marks that element (data-pe-stage, pager.js) while the sheets
+   are shown: a rule that found it by what it holds (:has) named no element the browser could look for, and so
+   had every element of the page reckoned again with each showing (a tenth of a second on a page of 80 sheets). */
+html[data-pe][data-pe-pager] body > [data-pe-stage]:not(#pe-a):not(#pe-b) {
+	display: revert !important;
+}
+html[data-pe][data-pe-pager] dialog:has(.pe-preview)::backdrop {
+	background: transparent !important;
+}
+
+/* ---------------------------------------------------------------- the preview */
+
+.pe-preview {
+	--pe-desk: var(--color-gray-12, #dce2e8);
+	--pe-turner-bg: var(--pe-desk);
+	--pe-turner-ink: var(--color-gray-74, #344658);
+	display: flex;
+	flex-direction: column;
+	box-sizing: border-box;
+	min-width: 0;
+	min-height: 0;
+	height: 100%;
+}
+html[data-pe-ui='dark'] .pe-preview {
+	--pe-desk: var(--color-gray-90, #141c22);
+}
+/* (the ink of the turn buttons and their outline: the bar's, by the dialog's look) */
+[data-ui='dark'] .pe-preview {
+	--pe-turner-ink: var(--color-gray-16, #cfd8df);
+}
+/* A dark sheet on a dark desk: the desk is lighter, so the sheet still reads as a sheet. */
+html[data-pe-ui='dark'][data-pe-tone='dark'] .pe-preview {
+	--pe-desk: var(--color-gray-78, #2c3b4b);
+}
+
+/* The pane: a hole in the options step through which the page shows. Before the first sheet is drawn, and
+   after the preview is closed, it is the desk. */
+.pe-preview-pane {
+	position: relative;
+	flex: 1 1 auto;
+	min-height: 120px;
+	overflow: hidden;
+	overflow: clip;
+	touch-action: pan-y pinch-zoom;
+}
+/* The long column moves with a drag: the browser keeps only the pinch. */
+.pe-preview-pane[data-mode='scroll'] {
+	touch-action: pinch-zoom;
+}
+.pe-preview-pane[data-empty] {
+	background: var(--pe-desk);
+}
+.pe-preview-pane:focus-visible {
+	outline: 2px solid Highlight;
+	outline: 2px solid -webkit-focus-ring-color;
+	outline-offset: -4px;
+}
+
+/* The stack: the pane scrolls down the sheets (the wheel, a finger, the scroll bar and the keys are the browser's
+   own); nothing scrolls past its ends into the dialog or the page. */
+.pe-preview-pane[data-stack] {
+	overflow: hidden auto;
+	overscroll-behavior: contain;
+}
+/* The layer that stays in view: as tall as the pane (the pager sets its height, and as much less room after it, so
+   that the spacer alone gives the length of the scroll). Only the turn buttons in it take a pointer: a wheel or a
+   click anywhere else is the pane's. */
+.pe-preview-layer {
+	position: sticky;
+	top: 0;
+	left: 0;
+	width: 100%;
+	overflow: hidden;
+	overflow: clip;
+	pointer-events: none;
+}
+/* The box the pager moves with the scroll: the desk, the papers and the turn buttons, at their places down the
+   stack. Moved by a transform only, so the browser moves it without laying anything out again. */
+.pe-preview-sheets {
+	position: absolute;
+	top: 0;
+	left: 0;
+	width: 100%;
+	will-change: transform;
+}
+/* The desk of the stack: one element as long as the stack, with a hole for each paper drawn (the pager's
+   clip-path), over everything of the page that is not a paper: the room between and beside the papers. */
+.pe-preview-desk {
+	position: absolute;
+	top: 0;
+	left: 0;
+	background: var(--pe-desk);
+	forced-color-adjust: none;
+}
+.pe-preview-spacer {
+	width: 1px;
+	visibility: hidden;
+	pointer-events: none;
+}
+
+/* The paper: an edge, a contact shadow and a soft one, and the desk out to the pane's edges. Inside the edge
+   nothing is painted: the page's column shows there. While the layout is down (between an option change and
+   the next open) the paper is blank. */
+.pe-preview-frame {
+	position: absolute;
+	box-sizing: border-box;
+	pointer-events: none;
+	border-radius: 2px;
+	box-shadow:
+		0 0 0 1px rgba(0, 0, 0, 0.08),
+		0 2px 5px rgba(0, 0, 0, 0.1),
+		0 14px 36px rgba(0, 0, 0, 0.17),
+		0 0 0 200vmax var(--pe-desk);
+}
+html[data-pe-ui='dark'] .pe-preview-frame {
+	box-shadow:
+		0 0 0 1px rgba(255, 255, 255, 0.06),
+		0 3px 8px rgba(0, 0, 0, 0.45),
+		0 18px 48px rgba(0, 0, 0, 0.55),
+		0 0 0 200vmax var(--pe-desk);
+}
+html[data-pe-ui='dark'][data-pe-tone='dark'] .pe-preview-frame {
+	box-shadow:
+		0 0 0 1px rgba(255, 255, 255, 0.18),
+		0 3px 8px rgba(0, 0, 0, 0.45),
+		0 18px 48px rgba(0, 0, 0, 0.55),
+		0 0 0 200vmax var(--pe-desk);
+}
+.pe-preview-frame[data-mode='scroll'] {
+	border-radius: 0;
+}
+/* A paper of the stack: the same edge and shadows, and no desk of its own (the stack's desk is .pe-preview-desk:
+   a desk drawn by each paper would cover its neighbours). */
+.pe-preview-frame[data-mode='stack'] {
+	box-shadow:
+		0 0 0 1px rgba(0, 0, 0, 0.08),
+		0 2px 5px rgba(0, 0, 0, 0.1),
+		0 14px 36px rgba(0, 0, 0, 0.17);
+}
+html[data-pe-ui='dark'] .pe-preview-frame[data-mode='stack'] {
+	box-shadow:
+		0 0 0 1px rgba(255, 255, 255, 0.06),
+		0 3px 8px rgba(0, 0, 0, 0.45),
+		0 18px 48px rgba(0, 0, 0, 0.55);
+}
+html[data-pe-ui='dark'][data-pe-tone='dark'] .pe-preview-frame[data-mode='stack'] {
+	box-shadow:
+		0 0 0 1px rgba(255, 255, 255, 0.18),
+		0 3px 8px rgba(0, 0, 0, 0.45),
+		0 18px 48px rgba(0, 0, 0, 0.55);
+}
+.pe-preview-frame[data-down],
+.pe-preview-layer[data-down] .pe-preview-frame {
+	background: var(--pe-sheet, #fff);
+}
+.pe-preview-frame[data-down] > .pe-preview-strip,
+.pe-preview-frame[data-down] > .pe-preview-furniture,
+.pe-preview-layer[data-down] .pe-preview-frame > .pe-preview-strip,
+.pe-preview-layer[data-down] .pe-preview-frame > .pe-preview-furniture,
+.pe-preview-layer[data-down] .pe-preview-turner,
+.pe-preview-layer[data-down] .pe-preview-outline {
+	visibility: hidden;
+}
+
+/* The four margins, painted as paper over whatever stands out of the text area (pager.js sizes them). */
+.pe-preview-strip {
+	position: absolute;
+	background: var(--pe-sheet, #fff);
+}
+.pe-preview-strip[data-side='top'] {
+	top: 0;
+	left: 0;
+	right: 0;
+}
+.pe-preview-strip[data-side='bottom'] {
+	bottom: 0;
+	left: 0;
+	right: 0;
+}
+.pe-preview-strip[data-side='left'] {
+	top: 0;
+	bottom: 0;
+	left: 0;
+}
+.pe-preview-strip[data-side='right'] {
+	top: 0;
+	bottom: 0;
+	right: 0;
+}
+
+/* The head and foot, laid out at the paper's own size and drawn smaller with the sheet: the margin boxes of
+   the edition's @page rule (three across the text column, at the top and at the foot), with their type,
+   their inks and their spaces. */
+.pe-preview-furniture {
+	position: absolute;
+	top: 0;
+	left: 0;
+	transform-origin: 0 0;
+}
+.pe-preview-furniture[hidden] {
+	display: none;
+}
+.pe-preview-head,
+.pe-preview-foot {
+	position: absolute;
+	box-sizing: border-box;
+	display: grid;
+	grid-template-columns: 1fr auto 1fr;
+	color: var(--pe-ink-3, #6b7280);
+	-webkit-font-smoothing: antialiased;
+}
+/* The head: its text sits 8pt above a hair rule that ends 9pt above the text area. */
+.pe-preview-head {
+	top: 0;
+	align-items: end;
+	padding-bottom: 9pt;
+	font: 500 6.6pt/1 'IBM Plex Sans', 'Helvetica Neue', Arial, sans-serif;
+}
+.pe-preview-head .pe-preview-box {
+	padding-bottom: 8.5pt;
+}
+.pe-preview-head[data-ruled] {
+	background: linear-gradient(var(--pe-hair, #d7dbe2), var(--pe-hair, #d7dbe2)) no-repeat left bottom 9pt / 100% 0.5pt;
+}
+/* The foot: its text starts 14pt under the text area (lib/print/furniture/running.js: FOOT_GAP). */
+.pe-preview-foot {
+	align-items: start;
+	padding-top: 14pt;
+	font: 400 6.6pt/1 'IBM Plex Sans', 'Helvetica Neue', Arial, sans-serif;
+}
+.pe-preview-box[data-box$='Left'] {
+	justify-self: start;
+	text-align: left;
+}
+.pe-preview-box[data-box$='Center'] {
+	justify-self: center;
+	text-align: center;
+}
+.pe-preview-box[data-box$='Right'] {
+	justify-self: end;
+	text-align: right;
+}
+.pe-preview-box[data-box='topLeft'] {
+	letter-spacing: 0.1em;
+}
+.pe-preview-box.pe-preview-number {
+	font-weight: 600;
+	font-size: 7.4pt;
+}
+
+/* ---------------------------------------------------------------- the controls */
+
+/* The bar under the pane sits on the desk: behind it is the page, so it has the desk's own colour. */
+.pe-preview-bar {
+	display: flex;
+	flex: none;
+	flex-wrap: wrap;
+	align-items: center;
+	justify-content: center;
+	gap: 4px 10px;
+	padding: 6px 8px;
+	background: var(--pe-desk);
+	color: var(--color-gray-74, #344658);
+	font: 500 13px/20px var(--ifm-font-family-base, system-ui, -apple-system, 'Segoe UI', 'Helvetica Neue', Arial, sans-serif);
+	font-variant-numeric: tabular-nums;
+}
+html[data-pe-ui='dark'] .pe-preview-bar {
+	color: var(--color-gray-16, #cfd8df);
+}
+.pe-preview-button {
+	display: inline-grid;
+	place-items: center;
+	box-sizing: border-box;
+	min-width: 44px;
+	min-height: 44px;
+	margin: 0;
+	padding: 0;
+	border: 1px solid transparent;
+	border-radius: var(--ifm-global-radius, 0.4rem);
+	background: transparent;
+	color: inherit;
+	font: inherit;
+	cursor: pointer;
+}
+.pe-preview-button:hover {
+	background: rgba(127, 127, 127, 0.16);
+}
+.pe-preview-button[aria-disabled='true'] {
+	opacity: 0.4;
+	cursor: default;
+}
+.pe-preview-button:hover[aria-disabled='true'] {
+	background: transparent;
+}
+.pe-preview-button svg {
+	width: 20px;
+	height: 20px;
+	fill: none;
+	stroke: currentColor;
+	stroke-width: 2;
+	stroke-linecap: round;
+	stroke-linejoin: round;
+}
+.pe-preview-button:focus-visible,
+.pe-preview-field:focus-visible {
+	outline: 2px solid Highlight;
+	outline: 2px solid -webkit-focus-ring-color;
+	outline-offset: 2px;
+}
+/* The caption is a sentence with the sheet's number in it as a field ("Sheet [3] of 12" in English). While a
+   count is on its way it gives no total and keeps its width (Preview.jsx holds it): the words stay centred. */
+.pe-preview-caption {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	gap: 0;
+	margin: 0;
+	white-space: pre;
+}
+.pe-preview-field {
+	box-sizing: content-box;
+	min-width: 2ch;
+	min-height: 42px;
+	margin: 0 2px;
+	padding: 0 6px;
+	border: 1px solid rgba(127, 127, 127, 0.55);
+	border-radius: var(--ifm-global-radius, 0.4rem);
+	background: transparent;
+	color: inherit;
+	font: inherit;
+	text-align: center;
+}
+.pe-preview-note {
+	flex-basis: 100%;
+	margin: 0;
+	text-align: center;
+	font-weight: 400;
+}
+/* The fit button (the stack only): pressed while the papers are fitted to the pane's width. */
+.pe-preview-button[aria-pressed='true'] {
+	border-color: currentColor;
+	background: rgba(127, 127, 127, 0.24);
+}
+/* A turn button: drawn by the pager in the right margin of its paper, level with the top of its piece (its left
+   is the middle of that margin), pressed while the piece has a landscape sheet of its own. It wears the dialog's
+   colours (the desk and the bar's ink), so it reads as a control on any paper; pressed, the two change places. */
+.pe-preview-turner {
+	--pe-turner-size: 26px;
+	position: absolute;
+	box-sizing: border-box;
+	display: grid;
+	place-items: center;
+	width: var(--pe-turner-size);
+	height: var(--pe-turner-size);
+	margin: 0 0 0 calc(var(--pe-turner-size) / -2);
+	padding: 0;
+	border: 1px solid var(--pe-turner-ink);
+	border-radius: 50%;
+	background: var(--pe-turner-bg);
+	color: var(--pe-turner-ink);
+	font: inherit;
+	cursor: pointer;
+	pointer-events: auto;
+	transition:
+		background-color 120ms ease-out,
+		color 120ms ease-out,
+		box-shadow 120ms ease-out;
+}
+.pe-preview-turner:hover {
+	box-shadow: 0 0 0 3px rgba(127, 127, 127, 0.35);
+}
+.pe-preview-turner[aria-pressed='true'] {
+	background: var(--pe-turner-ink);
+	color: var(--pe-turner-bg);
+}
+.pe-preview-turner:focus-visible {
+	outline: 2px solid Highlight;
+	outline: 2px solid -webkit-focus-ring-color;
+	outline-offset: 2px;
+}
+.pe-preview-turner svg {
+	width: 16px;
+	height: 16px;
+	fill: none;
+	stroke: currentColor;
+	stroke-width: 1.8;
+	stroke-linecap: round;
+	stroke-linejoin: round;
+	pointer-events: none;
+}
+/* On a touch screen the button is as large as it can be without covering the text, and a finger's room around
+   it (44 px across: --pe-turner-target) takes the touch. The room is a box of that size centred on the button:
+   an inset would be measured from inside the button's border and come out two borders smaller. */
+[data-touch] .pe-preview-turner {
+	--pe-turner-size: 32px;
+	--pe-turner-target: 44px;
+}
+[data-touch] .pe-preview-turner::after {
+	content: '';
+	position: absolute;
+	top: 50%;
+	left: 50%;
+	width: var(--pe-turner-target);
+	height: var(--pe-turner-target);
+	margin-top: calc(var(--pe-turner-target) / -2);
+	margin-left: calc(var(--pe-turner-target) / -2);
+	border-radius: 50%;
+}
+/* The outline of a turn button's piece on the paper, while the button is hovered or has the focus. */
+.pe-preview-outline {
+	position: absolute;
+	box-sizing: border-box;
+	border: 2px solid var(--pe-turner-ink);
+	border-radius: 3px;
+	box-shadow: 0 0 0 2px var(--pe-desk);
+	pointer-events: none;
+}
+.pe-preview-outline[hidden] {
+	display: none;
+}
+/* The one polite live region: read aloud, never seen. */
+.pe-preview-live {
+	position: absolute;
+	width: 1px;
+	height: 1px;
+	margin: -1px;
+	padding: 0;
+	overflow: hidden;
+	clip: rect(0 0 0 0);
+	clip-path: inset(50%);
+	white-space: nowrap;
+	border: 0;
+}
+/* Forced colours: the paper, its margins and the desk keep their own colours, or the neighbouring sheets and
+   whatever stands out of the text area would show; the controls take the system's. */
+.pe-preview-frame {
+	forced-color-adjust: none;
+}
+@media (forced-colors: active) {
+	.pe-preview-button,
+	.pe-preview-field,
+	.pe-preview-turner {
+		border-color: ButtonText;
+	}
+	.pe-preview-button[aria-pressed='true'],
+	.pe-preview-turner[aria-pressed='true'] {
+		background: Highlight;
+		color: HighlightText;
+	}
+	.pe-preview-outline {
+		border-color: Highlight;
+	}
+	.pe-preview-frame {
+		outline: 1px solid CanvasText;
+	}
+}
+/* No motion for a reader who asks for none: the turn buttons change at once, and the pane jumps where a script
+   moves it. */
+@media (prefers-reduced-motion: reduce) {
+	.pe-preview-turner {
+		transition: none;
+	}
+	.pe-preview-pane {
+		scroll-behavior: auto;
+	}
+}

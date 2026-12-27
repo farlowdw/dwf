@@ -1,0 +1,62 @@
+/* print/_admonitions.scss — admonitions: the kind's own colour as a bar and a calm tint (moved by the engine
+   where it would barely show on the sheet), the label in small capitals, held whole on a sheet unless it is
+   long. Also the rule that keeps any short box whole (a dropdown, a tab panel, a quotation, a table,
+   pseudocode) once the engine has measured it.
+
+   HOW TO CHANGE IT
+     The tint's strength: --pe-adm-tint, and the label's mix: --pe-adm-far (_tones.scss, per tone); the space
+     inside: --pe-box-pad and --pe-box-head-gap (_tokens.scss). A site's own kinds need nothing here: the colour
+     comes from the kind (--ifm-alert-border-color), whatever it is called.
+*/
+
+html[data-pe] .theme-admonition {
+	/* Neither value may be inherited: a box inside a box whose colour was moved would take the outer box's
+	   colour in place of its own kind's (seen on a tip inside a note). the engine sets them inline, which
+	   outranks this reset on the box it means. */
+	--pe-adm-c: initial;
+	--pe-adm-label: initial;
+	--pe-adm-fill: initial;
+	margin: 2pt 0 var(--pe-gap) !important;
+	/* (the space under the last line is the last block's margin but for 3pt: the rule after the next one) */
+	padding: var(--pe-box-pad) 10pt 3pt 11pt !important;
+	border: 0 !important;
+	/* --pe-adm-c is the colour of the kind (the site's own, whatever its kinds are called); the engine moves
+	   it when it would barely show on the sheet, and sets --pe-adm-label when the label could not be read. On the
+	   light sheet it also sets --pe-adm-fill, the kind's own screen fill made calm; the tint of the bar stands in
+	   where it is not set (the dark sheet, a kind with no fill of its own). */
+	border-left: 2.5pt solid var(--pe-adm-c, var(--ifm-alert-border-color, var(--pe-hair-2))) !important;
+	border-radius: 0 3pt 3pt 0 !important;
+	background: var(--pe-adm-fill, color-mix(in srgb, var(--pe-adm-c, var(--ifm-alert-border-color, #888)) var(--pe-adm-tint), var(--pe-sheet))) !important;
+	box-shadow: none !important;
+	color: var(--pe-ink) !important;
+	break-inside: avoid;
+	box-decoration-break: clone;
+	-webkit-box-decoration-break: clone;
+}
+/* A box longer than about a third of a sheet may break (the engine measures it): held whole it would leave a
+   hole at the foot of the sheet before it. Its title stays with its first lines, and those with what follows them
+   while they are few (data-pe-box-head, _boxes.scss). */
+html[data-pe] .theme-admonition[data-pe-tall] { break-inside: auto; }
+/* The floor: the space under a box's last line. The browser never parts a box's padding from its last lines: where the
+   padding misses the sheet's foot by half a px, the last two lines go over with it. A margin it cuts off there
+   (the box's edges are drawn on each sheet). The id's weight: the heading of a box without a text is its last block. */
+html[data-pe] .theme-admonition > div:last-child:not(#pe-a) { margin-bottom: calc(var(--pe-box-pad) - 3pt) !important; }
+html[data-pe] .theme-doc-markdown :is(details, [role='tabpanel'], blockquote, table, .ps-root)[data-pe-whole] { break-inside: avoid; }
+html[data-pe] .theme-admonition :where(div):not(:not([class*='admonitionHeading'])) {
+	font: 600 7.2pt/1.3 var(--pe-sans) !important;
+	letter-spacing: 0.09em;
+	text-transform: uppercase;
+	color: var(--pe-adm-label, color-mix(in srgb, var(--pe-adm-c, var(--ifm-alert-border-color, #555)) 62%, var(--pe-adm-far))) !important;
+	margin: 0 0 var(--pe-box-head-gap) !important;
+	break-after: avoid;
+}
+html[data-pe] .theme-admonition [class*='admonitionHeading'] code { background: none !important; padding: 0 !important; text-transform: none; letter-spacing: 0; font-size: 1.05em !important; color: inherit !important; }
+/* A title of two lines goes on under its own first letter, not under the icon (/docs/software-engineering/sql/window-functions):
+   the icon, 8.5pt and the 4pt to the title, hangs in a space of that width at the title's side. By its own margin: a
+   text-indent would go on to what stands in the title, a formula or a piece of code. */
+html[data-pe] .theme-admonition [class*='admonitionIcon'] { margin-right: 4pt; vertical-align: -1pt; }
+html[data-pe] .theme-admonition div:has(> [class*='admonitionIcon'] > svg) { padding-left: 12.5pt; }
+html[data-pe] .theme-admonition div:has(> [class*='admonitionIcon'] > svg) > [class*='admonitionIcon'] { margin-left: -12.5pt; }
+html[data-pe] .theme-admonition [class*='admonitionIcon'] svg { width: 8.5pt !important; height: 8.5pt !important; fill: currentColor !important; }
+html[data-pe] .theme-admonition :where(div):not(:not([class*='admonitionContent'])) { font-size: 0.95em; color: var(--pe-ink) !important; }
+html[data-pe] .theme-admonition [class*='admonitionContent'] > :last-child { margin-bottom: 0 !important; }

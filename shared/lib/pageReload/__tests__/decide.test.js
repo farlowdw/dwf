@@ -61,6 +61,7 @@ test('reloadDecision: each blocker turns a reload into a wait', () => {
 	assert.equal(reloadDecision({ ...CLEAR, unsavedWork: true }), 'wait', 'an editor holds unsaved text');
 	assert.equal(reloadDecision({ ...CLEAR, editing: true }), 'wait', 'a text field has focus');
 	assert.equal(reloadDecision({ ...CLEAR, dialogOpen: true }), 'wait', 'a dialog (or a grid cell editor) is open');
+	assert.equal(reloadDecision({ ...CLEAR, printing: true }), 'wait', 'the page is in the print edition');
 	assert.equal(reloadDecision({ ...CLEAR, requestsInFlight: 1 }), 'wait', 'an /api/ request is running');
 	assert.equal(reloadDecision({ ...CLEAR, visible: false }), 'wait', 'the page is hidden');
 	assert.equal(reloadDecision({ ...CLEAR, unsavedWork: true, liveId: 'old-1' }), 'none', 'nothing to wait for on the same build');

@@ -388,12 +388,13 @@ test('a compare that stopped before its verdict prints the end of its log, never
 /**
  * A stand-in for Chrome and its crash reporter: a shell that exits at once and leaves a sleep holding its output, in
  * its own process group. The script prints that group's id, stops the stand-in the way compare stops Chrome, and ends.
+ * It prints the id as text: node puts colour codes around a number wherever FORCE_COLOR is set, on a pipe too.
  */
 const HELD_OUTPUT_SCRIPT = `import { spawn } from 'node:child_process';
 import { once } from 'node:events';
 import { stopBrowser } from ${JSON.stringify(BROWSER_MODULE)};
 const child = spawn('/bin/sh', ['-c', 'sleep ${HELPER_HOLDS_SECONDS} & exit 0'], { stdio: 'pipe', detached: true });
-console.log(child.pid);
+console.log(String(child.pid));
 const exited = once(child, 'exit');
 await stopBrowser({ process: () => child, close: () => exited });
 `;
@@ -404,7 +405,9 @@ test('a stopped browser whose helper still holds its output lets the run end', (
   const script = path.join(folder, 'stop.mjs');
   fs.writeFileSync(script, HELD_OUTPUT_SCRIPT);
   const started = Date.now();
-  const result = spawnSync(process.execPath, [script], { encoding: 'utf8', timeout: STOP_LIMIT_MS });
+  // Colours forced, as node's test runner forces them in a terminal, so a run into a log checks the printed id too.
+  const env = { ...process.env, FORCE_COLOR: '1' };
+  const result = spawnSync(process.execPath, [script], { env, encoding: 'utf8', timeout: STOP_LIMIT_MS });
   const group = Number(result.stdout.trim());
   t.after(() => {
     try {

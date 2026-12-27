@@ -19,7 +19,8 @@
  *     which the paper ink reads at 7:1 or more. A transparent one let the frame's background
  *     show through when backgrounds print: black code on a dark theme's #1e1e1e, 1.26:1;
  *   - the hook is wired: the <pre>'s ref and getCode go to usePrintRefresh (what it does:
- *     printRefresh.test.js), and PRINT_EVENT is passed on for the shell.
+ *     printRefresh.test.js), and PRINT_EVENT is passed on for the shell. That the loaded editor
+ *     hands the copy the function that reads its current text: printCopyClient.test.js.
  * Run with `npm run test:shared`.
  * To change it: a new rule of the printout's copy (../PrintCopy.jsx or its stylesheet) gets a test
  * here.

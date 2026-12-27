@@ -1,0 +1,25 @@
+/* print/_studio.scss — what the PAGE does on screen while the options step is open (html[data-pe-studio]).
+   The options step is a dialog as large as the window: its stage, where the preview shows the sheets, and
+   its panel cover the page, which is inert behind them (but for the length of a print:
+   components/PrintEdition/Studio/dom.js > printLift) and is seen only as the sheet the preview shows
+   through its pane (that is _preview.scss's, under html[data-pe-pager]). So the page needs no room beside
+   the dialog and no look of its own here; the one thing left is that it does not scroll behind the dialog
+   in the moments the sheets are not shown (before the first sheet is laid out, or where the preview could
+   not open). The dialog's own look (its stage, panel, rows, buttons and groups) is not here: it is in
+   shared/components/PrintEdition/Studio/styles.module.css. Nothing here reaches paper.
+
+   HOW TO CHANGE IT
+     Rules here are for the screen only (@media screen) and are scoped under html[data-pe][data-pe-studio];
+     html[data-pe-studio='tall'] is the narrow window's taller panel (the engine's tall(), Studio.jsx). A
+     rule that must beat another on the same element needs more weight, not a later place: the site's
+     minifier moves rules. A rule that must hold while the sheets are shown belongs in _preview.scss, out
+     of every media query: the measure switches @media screen off while it lays the sheets out.
+*/
+
+@media screen {
+	/* The page stays where it is behind the dialog: a wheel or a swipe that runs past the dialog's own
+	   scrolling parts moves nothing. (The edition puts the reader's scroll back when it is left.) */
+	html[data-pe][data-pe-studio] {
+		overflow: hidden !important;
+	}
+}

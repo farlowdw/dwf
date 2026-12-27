@@ -24,6 +24,8 @@
     "shared:bump": "node shared/scripts/bump.mjs",
     "shared:all": "node shared/scripts/all.mjs",
     "shared:compare": "node shared/scripts/compare.mjs",
+    "shared:print-proof": "node shared/scripts/print-proof.mjs",
+    "shared:print-pdfs": "node shared/scripts/print-pdfs.mjs",
     "shared:verify": "npm run test:site && npm run test:shared"
   },
   "comparePages": [

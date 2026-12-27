@@ -68,6 +68,9 @@
  *   a harmless .env-style file that should stay tracked: ENV_FILES_ALLOWED
  *   a false hit on a word: add word<TAB>path to the word list, not an exception here
  *   how a line of the word list is read: lib/wordList.mjs, which the shared scripts read it with too
+ *   shared:print-pdfs checks the text of the PDFs it writes into the build with this file's own code
+ *   (loadWordEntries, bundleWordEntries, noteBundleWords, shownPath, Refusal, WORD_FILE_SHOWN): a change to
+ *   them changes that check too
  * Add a test to __tests__/check-public.test.mjs for every change. Neither file may hold a real value,
  * the name of a site or a word of the list: this file is published, and it scans itself.
  */
@@ -87,7 +90,7 @@ export const EXIT_FOUND = 1;
 export const EXIT_REFUSED = 2;
 
 /** Under the home folder. Spelled with `~` in messages, so a message names no home folder. */
-const WORD_FILE_SHOWN = `~/${WORD_LIST_FROM_HOME}`;
+export const WORD_FILE_SHOWN = `~/${WORD_LIST_FROM_HOME}`;
 const ALLOW_MISSING_FLAG = '--allow-missing-word-file';
 
 const USAGE = [
@@ -150,7 +153,7 @@ const HIDDEN_PATH = '(a path that holds a listed word)';
 const GIT_OUTPUT_LIMIT_BYTES = 256 * 1024 * 1024;
 
 /** A check could not run. Its message is safe to print. */
-class Refusal extends Error {}
+export class Refusal extends Error {}
 
 function payloadIsPlainText(payload) {
   const decoded = Buffer.from(payload, 'base64');
@@ -230,7 +233,7 @@ function missingWordFileMessage(wordFileShown) {
 }
 
 /** The word list's entries, or null when it is missing and that is allowed. */
-function loadWordEntries({ wordFile, wordFileShown, allowMissingWordFile }) {
+export function loadWordEntries({ wordFile, wordFileShown, allowMissingWordFile }) {
   let text;
   try {
     text = fs.readFileSync(wordFile, 'utf8');
@@ -346,11 +349,11 @@ export function countEntryHits(text, { needle, forms = [needle] }) {
 }
 
 /** The entries the bundle scan reads. A word with an allow line has a known home, so it is left out. */
-function bundleWordEntries(wordEntries) {
+export function bundleWordEntries(wordEntries) {
   return wordEntries.filter((entry) => entry.allowedPaths.size === 0);
 }
 
-function noteBundleWords(relativePath, text, wordEntries, findings) {
+export function noteBundleWords(relativePath, text, wordEntries, findings) {
   const views = textViews(text, relativePath);
   const whole = views.lines.map((lines) => lines.join('\n'));
   const joined = views.joined.map((view) => view.joined);
@@ -433,7 +436,7 @@ function scanTrackedFiles(root, trackedPaths, wordEntries, findings) {
   return skipped;
 }
 
-function shownPath(where, wordEntries) {
+export function shownPath(where, wordEntries) {
   const holdsWord = wordEntries.some((entry) => holdsForm(where, entry));
   return holdsWord ? HIDDEN_PATH : where;
 }

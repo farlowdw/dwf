@@ -1,0 +1,297 @@
+/* print/_furniture.scss — what the edition adds to the page: the title block (the site's mark and name, the
+   path to the page, a QR code to the page online, the title, a line with the address, dates, authors, version,
+   print date and tags), the contents list (numbered, with each section's sheet), how an address is set, the
+   references (works cited, then the links' addresses) and the colophon. The running head and foot are @page
+   margin boxes, which the engine writes; here is only what keeps the preview's copy of them to one line.
+
+   HOW TO CHANGE IT
+     The title's size: --pe-title-size (_tokens.scss), of which a long title has a share (its rules, in the
+     title block); the contents' spaces: --pe-toc-*; the space above the references: --pe-end-gap. Everything
+     else here is one element's own measure, in its rule. The print date is left out by data-pe-date="off" (the
+     rule after the title block): the engine wraps the date in .pe-date.
+*/
+
+/* ---------------------------------------------------------------- the boxes that wait */
+
+/* The engine puts the title block's boxes and the contents list's in first of all, empty, and fills them once the
+   page is dressed (lib/print/registry.js says why). Until then they are not there for any piece that measures. */
+html[data-pe] .pe-mast:empty,
+html[data-pe] .pe-meta:empty,
+html[data-pe] .pe-notice:empty,
+html[data-pe] .pe-toc:empty { display: none; }
+
+/* ---------------------------------------------------------------- title block */
+
+html[data-pe] .pe-mast { position: relative; margin: 0 0 20pt; min-height: 0.5in; }
+html[data-pe] .pe-brand { display: flex; align-items: center; gap: 6pt; font: 500 8pt/1 var(--pe-sans); letter-spacing: 0.02em; color: var(--pe-ink-2); }
+/* (Its height follows its width, as it always did on a docs page: the picture rule, which once came later,
+   won the height there; a mark that is not square keeps its shape.) */
+html[data-pe] .pe-brand img { width: 13pt; height: auto; display: block; }
+/* The code's top is the masthead's, never above it: the masthead opens the page area, and Chrome cuts whatever
+   lies above that (at top: -2pt the code's top row of modules and the dark edition's white plate were cut). */
+/* The code's size was read back from real PDFs (the lab's qr-readback): after a phone camera's moderate damage
+   codes read from 2.85 pixels a module at 150 dpi (1,885 readings in 1,888), and the longest page address of the
+   main site (version 9 at level H, on the dark sheet's plate) needs 1.16in for that; at 0.82in a third failed. The
+   title keeps clear of it (the header's right padding below, 0.23in more than the code). The numbers:
+   lib/print/__tests__/qr-sizes.test.mjs. */
+html[data-pe] .pe-mast-qr { position: absolute; top: 0; right: 0; width: 1.16in; text-align: center; }
+html[data-pe] .pe-mast-qr svg { display: block; width: 1.16in; height: 1.16in; }
+html[data-pe] span.pe-mast-qr-words { display: block; margin-top: 2pt; font: 500 6.4pt/1.2 var(--pe-sans); letter-spacing: 0.04em; text-transform: uppercase; color: var(--pe-ink-3); }
+/* A masthead with no path (an empty kicker) is as tall as one with it, so that the line under a one-line title
+   passes below the code's word, not beside it (seen with the code at 1.16in on /docs/print-lab/media). */
+html[data-pe] .pe-mast:has(> .pe-kicker:empty) { min-height: 0.7in; }
+html[data-pe] .pe-kicker { margin-top: 30pt; font: 600 7pt/1 var(--pe-sans); letter-spacing: 0.13em; text-transform: uppercase; color: var(--pe-accent); }
+html[data-pe] .pe-kicker i { font-style: normal; color: var(--pe-hair-2); margin: 0 0.5em; }
+html[data-pe] .theme-doc-markdown > header,
+html[data-pe] header[data-pe-head] { margin: -12pt 0 0 !important; padding-right: 1.39in; }
+/* (Without the code, which the reader may leave out, the title has the whole width.) */
+html[data-pe][data-pe-qr='off'] .theme-doc-markdown > header,
+html[data-pe][data-pe-qr='off'] header[data-pe-head] { padding-right: 0; }
+/* A post's header also holds its date and its authors: on paper those are in the line under the title. */
+html[data-pe] header[data-pe-head] > :not(h1) { display: none !important; }
+/* The page's title: in its text on a docs page, before it on a post, where the headings' rules (_headings.scss) do not
+   reach: "Learning" stood alone on the second line of a post's title until its lines were balanced here too. */
+html[data-pe] .theme-doc-markdown > header h1,
+html[data-pe] header[data-pe-head] h1 {
+	white-space: pre-wrap;
+	text-wrap: balance;
+	/* (the headings' face, said here: a post's title stands before the text, where their rule does not reach, and
+	   printed in the site's sans over a sheet set in the classic face) */
+	font-family: var(--pe-head) !important;
+	font-size: var(--pe-title-size) !important;
+	line-height: 1.04 !important;
+	font-weight: 600 !important;
+	letter-spacing: -0.024em;
+	margin: 0 !important;
+}
+/* The title's box is its ink: from the top of the capitals of its first line to the foot of the letters of its last.
+   So the space over and under it is the margins' alone, and the same in every face: a book face stands higher in its
+   line than the sans, and the title stood 4pt nearer to the path line than to the line under it (10.5pt of white over
+   it, 14.6pt under; the sans has 13.2 and 13.4). The two margins put the sans where it stood. Where a browser does
+   not know text-box the title stays as it was. (The header's margin and not the title's: the title's own goes into
+   it.) */
+@supports (text-box: trim-both cap alphabetic) {
+	html[data-pe] .theme-doc-markdown > header,
+	html[data-pe] header[data-pe-head] { margin-top: -6.7pt !important; }
+	html[data-pe] .theme-doc-markdown > header h1,
+	html[data-pe] header[data-pe-head] h1 { text-box: trim-both cap alphabetic; margin: 0 0 17.2pt !important; }
+}
+/* A long title is set smaller, in two steps (the engine counts its characters: title.js, TITLE_STEPS): at the full size
+   one of 160 characters took six lines, a quarter of the first sheet. A step down, titles of up to 73 characters take two
+   lines in place of three; the smaller step is still a fifth larger than a main heading. */
+html[data-pe] header[data-pe-title-step='1'] h1 { font-size: calc(var(--pe-title-size) * 0.74) !important; line-height: 1.1 !important; letter-spacing: -0.018em; }
+html[data-pe] header[data-pe-title-step='2'] h1 { font-size: calc(var(--pe-title-size) * 0.64) !important; line-height: 1.14 !important; letter-spacing: -0.014em; }
+html[data-pe] .pe-meta {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 2pt 12pt;
+	margin: 12pt 0 14pt;
+	padding: 0 0 11pt;
+	border-bottom: 1pt solid var(--pe-ink);
+	font: 400 7.4pt/1.4 var(--pe-sans);
+	color: var(--pe-ink-3);
+}
+html[data-pe] .pe-meta b { font-weight: 500; color: var(--pe-ink-2); }
+html[data-pe] .pe-meta:has(+ .pe-notice) { margin-bottom: 7pt; }
+html[data-pe] .pe-notice { margin: 0 0 13pt; font: 400 7.4pt/1.45 var(--pe-sans); color: var(--pe-ink-3); }
+html[data-pe] .pe-meta-tags svg { width: 6.6pt; height: 6.6pt; margin: 0 3pt -0.9pt 0; fill: currentColor; }
+html[data-pe] header[data-pe-head] h1 { color: var(--pe-ink) !important; }
+html[data-pe] .pe-meta .pe-meta-url { font-family: var(--pe-mono); font-size: 0.95em; color: var(--pe-ink-2); }
+html[data-pe] .pe-meta .pe-meta-flag { font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; font-size: 0.86em; color: var(--pe-ink-2); }
+/* Docusaurus's notice above an unlisted (or draft) page: the masthead says it in a word instead. */
+html[data-pe] .theme-unlisted-banner,
+html[data-pe] .theme-draft-banner { display: none !important; }
+/* A contents list the author placed in the page (TOCInline): the edition prints its own contents, and the theme
+   already hides this one on paper; hidden here as well so that the preview shows what will print. One that the author
+   put into a dropdown or a tab is what that box holds, and prints with it (the theme's rule for paper is undone for
+   it): an opened dropdown stood on the sheet with nothing in it (three on /docs/references/docusaurus-input-output-templates).
+   (Only those two: a note or a quote that held nothing but such a list would still print as an empty frame. No page
+   has one.) */
+html[data-pe] .theme-doc-markdown :where(div):not(:not([class*='tableOfContentsInline'])):not(details *):not([role='tabpanel'] *) { display: none !important; }
+html[data-pe] .theme-doc-markdown details :where(div):not(:not([class*='tableOfContentsInline'])) > .table-of-contents,
+html[data-pe] .theme-doc-markdown [role='tabpanel'] :where(div):not(:not([class*='tableOfContentsInline'])) > .table-of-contents { display: block !important; }
+/* It is a list of the text there, at the text's size. The theme gives every list in that box the browser's own size
+   again (`font-size: initial`, 16px whatever the print's size): larger than the text around it, and at each level. */
+html[data-pe] .theme-doc-markdown details :where(div):not(:not([class*='tableOfContentsInline'])) ul,
+html[data-pe] .theme-doc-markdown [role='tabpanel'] :where(div):not(:not([class*='tableOfContentsInline'])) ul { font-size: 1em !important; }
+
+/* The print date can be left out (the reader's choice, data-pe-date="off"): the engine wraps it in .pe-date, in
+   the title block's line (with the word before it) and in the colophon (with the word before it), so that each
+   line still reads whole without it. */
+html[data-pe][data-pe-date='off'] .pe-date { display: none; }
+
+/* ---------------------------------------------------------------- running head and foot */
+
+/* Each is one line: the engine cuts its words to that (furniture/running.js, which writes them as margin boxes). The
+   preview's copy (_preview.scss) stands in a grid whose outer columns are alike, and turned a title or an address longer
+   than half of the line that the sheet has on one. The sheet number, a little larger, has a line as high as theirs, or
+   it would not stand on their baseline. */
+html[data-pe] .pe-preview-box { white-space: nowrap; line-height: 6.6pt; }
+
+/* ---------------------------------------------------------------- contents */
+
+html[data-pe] .pe-toc { margin: var(--pe-toc-above) 0 var(--pe-toc-below); break-inside: avoid; }
+/* A long list may run over the foot of the sheet (the engine marks it); its title stays with its first lines. */
+html[data-pe] .pe-toc[data-pe-long] { break-inside: auto; }
+/* Where such a list breaks: never one entry alone at a sheet's foot or head. */
+html[data-pe] .pe-toc[data-pe-long] li:first-child { break-after: avoid; }
+html[data-pe] .pe-toc[data-pe-long] li:last-child { break-before: avoid; }
+/* In every list a section stays with its first subsection, from one column to the next as from sheet to sheet: "3" at
+   the foot of the left column and "3.1", all it has, at the head of the right one read as two things. (The engine
+   reckons with it where it asks whether a list fits: contents.js, inTwoColumns.) */
+html[data-pe] .pe-toc li:not(.pe-toc-l3):has(+ li.pe-toc-l3) { break-after: avoid; }
+html[data-pe] .pe-toc .pe-toc-title { break-after: avoid; }
+html[data-pe] .pe-toc-title,
+html[data-pe] .pe-end-title { font: 600 7pt/1 var(--pe-sans); letter-spacing: 0.13em; text-transform: uppercase; color: var(--pe-ink-3); margin: 0 0 7pt; }
+/* The space between the two columns is a whole number of px (25.5pt is 34px). At 26pt (34.67px) the columns came
+   out 1/64px wider than the sheet: Chrome then draws the whole page a hair smaller (0.99998 of its size), every
+   sheet ends a hair late, and the first box of the next sheet left a line of its paint at the foot of this one
+   (all 146 pages with a contents list were drawn so, and 87 of their sheets showed the line). */
+html[data-pe] .pe-toc ol { list-style: none; margin: 0 !important; padding: 0 !important; columns: 2; column-gap: 25.5pt; }
+html[data-pe] .pe-toc li { margin: 0 !important; break-inside: avoid; }
+/* As in a book, the leader and the sheet number stand on the entry's LAST line (an entry may wrap): the title and
+   the number share the last baseline, the section number keeps to the first line. */
+html[data-pe] .pe-toc a { display: flex; align-items: last baseline; gap: 0; padding: var(--pe-toc-pad) 0; color: var(--pe-ink) !important; font-size: 0.92em; line-height: 1.3; }
+/* The number's column is as wide as the list's widest number and a gap of 0.7em (8.6px): the engine counts the
+   digits (contents.js), each 0.6em wide (tnum); the dot of a subsection's "4.12" is 0.27em. A column of one width
+   left 16px after one digit and 1px after three, which touched the entry. */
+html[data-pe] .pe-toc .pe-toc-num { flex: 0 0 calc(var(--pe-toc-digits, 2) * 0.6em + 0.7em); align-self: first baseline; color: var(--pe-accent); font-weight: 500; font-feature-settings: 'tnum'; }
+/* The leader is drawn after the title's last word, in an entry that has room for a sheet number: it is as wide as
+   the title's box, but its negative margin lets it count as 12pt when lines are broken, so it stays on the last
+   line (or makes one of its own when 12pt are not left there); drawn, it runs to the title box's right edge and is
+   cut there. (A drawing, not an element: no element of the page is wider than the sheet.) */
+html[data-pe] .pe-toc a:has(> .pe-toc-page) .pe-toc-text::after { content: ''; display: inline-block; width: 100%; margin: 0 calc(8pt - 100%) 0 4pt; vertical-align: 2.5pt; border-bottom: 0.75pt dotted var(--pe-hair-2); }
+html[data-pe] .pe-toc .pe-toc-page { flex: none; margin-left: 4pt; font-feature-settings: 'tnum'; color: var(--pe-ink-2); font-weight: 500; min-width: 1.2em; text-align: right; }
+/* A sheet number shows once the engine has measured it (numberSheets); until then the entry has no leader, but
+   keeps the room for both, so that the list does not move when the numbers come. */
+html[data-pe] .pe-toc a:not([data-pe-paged]) .pe-toc-text::after,
+html[data-pe] .pe-toc a:not([data-pe-paged]) .pe-toc-page { visibility: hidden; }
+/* An entry too long for its line is parted into lines of about one length: filled line by line, its last line held one
+   letter ("b") before the dots on one page, and less than a third of the entry's width in 643 of the 1 239 entries that
+   wrap on the five sites. It takes as many lines as before. (text-wrap: pretty leaves them as they are: the leader is
+   the last thing in the line, and as wide as the entry.) */
+html[data-pe] .pe-toc .pe-toc-text { flex: 1 1 auto; min-width: 0; overflow-x: clip; text-wrap: balance; }
+/* A subsection's number starts where its section's words do (1.095 = 0.92em / 0.84em, the two lines' sizes), and has
+   the same 8.6px after it. */
+html[data-pe] .pe-toc li.pe-toc-l3 a { padding-left: calc((var(--pe-toc-digits, 2) * 0.6em + 0.7em) * 1.095); font-size: 0.84em; color: var(--pe-ink-2) !important; }
+html[data-pe] .pe-toc li.pe-toc-l3 .pe-toc-num { flex-basis: calc(var(--pe-toc-subdigits, 2) * 0.6em + 1.04em); color: var(--pe-ink-3); font-weight: 400; }
+/* (And its sheet number has a section's column, or its leader ends 1.3px further to the right than the ones above.) */
+html[data-pe] .pe-toc li.pe-toc-l3 .pe-toc-page { min-width: calc(1.2em * 1.095); }
+
+/* Contents of a page that numbers its own headings: no second set of numbers, and a plain step in for a subsection.
+   (The list has the mark itself: a post's list stands outside its text.) */
+html[data-pe] .pe-toc[data-pe-own-numbers] .pe-toc-num { display: none; }
+html[data-pe] .pe-toc[data-pe-own-numbers] li.pe-toc-l3 a { padding-left: 1.9em; }
+/* The author's number stands before the title as it was written (the engine parts them, contents.js), so that a title
+   that wraps goes on under itself, as in every other list. An entry without a number has nothing to hang from: its
+   turned lines are set in a little, or they read as the next entry. (By an empty box drawn back over the inset, not by
+   a text-indent, which the boxes inside a formula would inherit.) */
+html[data-pe] .pe-toc .pe-toc-own { flex: none; align-self: first baseline; white-space: pre; }
+html[data-pe] .pe-toc[data-pe-own-numbers] .pe-toc-num + .pe-toc-text { padding-left: 1.2em; }
+html[data-pe] .pe-toc[data-pe-own-numbers] .pe-toc-num + .pe-toc-text::before { content: ''; margin-left: -1.2em; }
+
+@media print {
+	/* a sheet number kept from the count before (the engine, keepNumbers) is never printed */
+	html[data-pe] .pe-toc [data-pe-stale] { visibility: hidden; }
+}
+
+/* ---------------------------------------------------------------- addresses */
+
+/* An address printed in text (printUrl() in the engine): never broken after its own hyphen. A name in it is a box: it
+   goes to the next line whole, and one longer than a line breaks before a hyphen; a part with none, between two letters. */
+html[data-pe] .pe-addr { overflow-wrap: break-word; }
+html[data-pe] .pe-addr .pe-name { display: inline-block; overflow-wrap: anywhere; }
+html[data-pe] .pe-addr .pe-nobr { white-space: nowrap; }
+
+/* ---------------------------------------------------------------- references and colophon */
+
+/* The rule and the label that open the references stay with their first entry: alone at a sheet's foot they
+   introduced nothing (seen on a long page: the label ended one sheet, its only entry began the next). The
+   rule is drawn by the label, not by the section (where it stays behind when the section breaks before its
+   label), with the same 12pt under it as before; the label is kept with the first entry. The rule stands 2pt
+   below the label's top edge (a clear border, given back by the margin): a rule lying on a sheet's top edge is
+   also painted at the foot of the sheet before (see the tables). */
+html[data-pe] .pe-end { margin-top: var(--pe-end-gap); }
+html[data-pe] .pe-end > .pe-end-title { border-top: 2pt solid transparent; break-inside: avoid; }
+html[data-pe] .pe-end > .pe-end-title::before { content: ''; display: block; border-top: 1pt solid var(--pe-ink); margin-bottom: 12pt; }
+html[data-pe] .pe-end + .pe-end { margin-top: 12pt; }
+html[data-pe] .pe-end + .pe-end > .pe-end-title::before { border-top: 0.5pt solid var(--pe-hair); }
+/* A text that ends with a table has ended with a heavy rule: a second one 26px under it, over the label, read as a
+   mistake. The rule goes, with its room, where a table is the last thing that prints (the engine marks the text:
+   furniture/neighbours.js; `table + .pe-end` missed it wherever a hidden comments box or a spacer stood between). */
+html[data-pe] .theme-doc-markdown[data-pe-closes='table'] > :not(.pe-end) + .pe-end > .pe-end-title::before { display: none; }
+/* The label at a sheet's very head is right under the running head's rule: the engine marks it when the sheets are
+   counted, and only the line's ink goes, so that the mark moves nothing. (One id: it has to beat the hairline of a
+   label that follows another, which weighs the same and stood later in a built site: two rules 12pt apart at the
+   head of the last sheet of four public pages.) */
+html[data-pe] .pe-end[data-pe-edge]:not(#pe-a) > .pe-end-title::before { border-top-color: transparent; }
+html[data-pe] .pe-end-title { break-after: avoid; }
+/* A short list of works is held whole (the engine marks it: furniture/references.js). Where a longer one breaks, or
+   one the engine let break to close a hole, its head keeps two entries under it and no entry is left alone on either
+   side: the colophon is held to the last entry, and a list of two went one and one, its second entry alone with the
+   colophon on a last sheet (seen on two public pages). A short list of links may leave its first entry with its
+   head, so that its last sheet can be saved (furniture/links.js). */
+html[data-pe] .pe-end[data-pe-whole] { break-inside: avoid; }
+html[data-pe] .pe-end ol > li:first-child { break-before: avoid; break-after: avoid; }
+html[data-pe] .pe-end[data-pe-brief] ol > li:first-child { break-after: auto; }
+html[data-pe] .pe-end ol > li:last-child { break-before: avoid; }
+html[data-pe] .pe-end ol { list-style: none; margin: 0 !important; padding: 0 !important; }
+/* (A number stands on the line of its entry's first words, whatever those are set in: an address is set in another
+   face and smaller, and with the two boxes merely side by side the numbers of a list in columns stood 0.7pt over
+   their addresses.) */
+html[data-pe] .pe-end li { display: flex; align-items: baseline; gap: 7pt; margin: 0 0 var(--pe-end-item-gap) !important; font-size: 0.86em; line-height: 1.42; break-inside: avoid; }
+html[data-pe] .pe-end li > b { flex: 0 0 2em; font-weight: 500; color: var(--pe-ink-3); font-feature-settings: 'tnum'; text-align: right; }
+html[data-pe] li > span.pe-end-words { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+html[data-pe] .pe-end :is(li, .pe-end-key) i.pe-url { font-style: normal; font-family: var(--pe-mono); font-size: 0.92em; color: var(--pe-ink-2); }
+/* An address of the list is a link to the whole of it, for a reader of the PDF (furniture/links.js); on the sheet it
+   looks as the address did, in the list's own ink (the text's rule for links insists on the accent). */
+html[data-pe] .theme-doc-markdown .pe-end a.pe-end-link { color: inherit !important; }
+/* A long list of links is set as an index is (the engine decides: furniture/links.js, which repeats these sizes):
+   in columns, and what many of its addresses begin with stands once over the list, under a letter in a box; each of
+   those addresses is then the letter and what follows it. The keys stay with the list's first entries. */
+html[data-pe] .pe-end ol[data-pe-end-cols] { column-gap: 18pt; column-fill: balance; }
+html[data-pe] .pe-end ol[data-pe-end-cols='2'] { column-count: 2; }
+html[data-pe] .pe-end ol[data-pe-end-cols='3'] { column-count: 3; }
+/* (Its lines stand as close as an index's: the list is looked up, not read. What runs over hangs under its own first
+   words, clear of the key: by the width of the key's box and the space after it, which is the same for every letter,
+   the letter being set in a face of one width. Reckoned in the entry's em: the letter 0.6 and its padding twice 0.34 of
+   the box's own 0.76em, the space after it 0.5 of that, and the box's two edges, each a whole px as paper lays an
+   edge of half a point out: with them counted as written, a turned line stood half a point left of its first.)
+   The space between two entries stands OVER each one, inside its own box, where a list has keys or columns: the upper
+   edge of a key's box reaches a little over its line, and with the entry's box beginning at that line the edge of the
+   first box of a sheet was painted at the foot of the sheet before, a stray hairline under the last entry there (in
+   the small size the box on the new sheet then had no upper edge at all). */
+html[data-pe] .pe-end ol[data-pe-end-cols] > li { margin-bottom: 0 !important; padding-top: 1.2pt; line-height: 1.36; }
+html[data-pe] .pe-end .pe-end-keys + ol:not([data-pe-end-cols]) > li { margin-bottom: 0 !important; padding-top: var(--pe-end-item-gap); }
+html[data-pe] .pe-end li > span.pe-end-words[data-pe-keyed] { padding-left: calc(1.3528em + 2px); text-indent: calc(-1.3528em - 2px); }
+html[data-pe] .pe-end .pe-end-keys { margin: 0 0 6pt; padding: 0 0 4pt; border-bottom: 0.5pt solid var(--pe-hair); break-inside: avoid; break-after: avoid; }
+html[data-pe] .pe-end .pe-end-key { margin: 0 0 var(--pe-end-item-gap); font-size: 0.86em; line-height: 1.42; overflow-wrap: anywhere; }
+/* (The letter is an inline box, not a block of its own: a line never ends between it and the words it leads.) */
+html[data-pe] .pe-end b.pe-key { margin-right: 0.5em; padding: 0.05em 0.34em; border: 0.5pt solid var(--pe-hair-2); border-radius: 1.5pt; font: 600 0.76em/1 var(--pe-mono); color: var(--pe-ink-2); vertical-align: 0.08em; }
+html[data-pe] .pe-colophon { margin-top: 20pt; padding-top: 10pt; border-top: 0.5pt solid var(--pe-hair); font: 400 7.2pt/1.5 var(--pe-sans); color: var(--pe-ink-3); break-inside: avoid; }
+/* Kept with what comes before it: a colophon is never alone on a sheet. The two rules together ask for more than
+   Chrome gives: a colophon that did not fit under the text's last line was cut in two (ten words alone on a ninth
+   sheet, by test). So its picture and its lines stand on one line, as two boxes side by side: a line is never cut,
+   and the colophon goes to the next sheet whole, with the last lines of the text. It stands to a hair where it did
+   as a flex row. (white-space: the two boxes never part, whatever the widths round to.) */
+html[data-pe] .pe-colophon { break-before: avoid; white-space: nowrap; }
+/* Where it opens a sheet all the same (the text ends in a box that only moves whole), the running head's rule is
+   right above its own: only the ink of its own goes (data-pe-edge, the settle's mark: measure/breaks.js). */
+html[data-pe] .pe-colophon[data-pe-edge] { border-top-color: transparent; }
+html[data-pe] .pe-colophon > div { display: inline-block; vertical-align: top; box-sizing: border-box; width: calc(100% - 23pt); white-space: normal; text-wrap: pretty; }
+html[data-pe] .pe-colophon > div:only-child { width: 100%; }
+/* The sentence's last words go to the next line together (the engine: colophon.js). */
+html[data-pe] .pe-colophon .pe-colophon-rest { display: inline-block; max-width: 100%; }
+/* A few points less above the colophon where that saves a nearly empty last sheet (the engine: tightenEnd). The
+   block it stands under has no space of its own below, or the larger of the two would count (colophon.js). */
+html[data-pe] .pe-colophon[data-pe-tight] { margin-top: 9pt; }
+html[data-pe] .theme-doc-markdown > [data-pe-closes] { margin-bottom: 0 !important; }
+/* (A list set in columns and listings side by side have a space under them by a rule that weighs the same and, in a
+   built site, stood later: the space was added to the one over the closing lines. So for those two it is said once
+   more, with their own mark for weight.) */
+html[data-pe] .theme-doc-markdown > :is([data-pe-cols], [data-pe-codegrid])[data-pe-closes] { margin-bottom: 0 !important; }
+/* The little arrows that jump back from a footnote mean nothing on paper. */
+html[data-pe] .theme-doc-markdown .data-footnote-backref { display: none !important; }
+html[data-pe] .pe-colophon > img { display: inline-block; vertical-align: top; width: 15pt; height: 15pt; margin: 1pt 8pt 0 0; }
+html[data-pe] .pe-colophon b { font-weight: 500; color: var(--pe-ink-2); }
+html[data-pe] .pe-colophon i { font-style: normal; font-family: var(--pe-mono); font-size: 0.95em; }

@@ -1,0 +1,238 @@
+/* print/_boxes.scss — the boxes of a site's own components: a card, a tinted question, a window's frame. The engine
+   finds them by what they draw and marks them, their parts and the containers around them
+   (shared/lib/print/measure/siteBoxes.js says what each mark means and why it is needed). Here: a box stays whole
+   when it is short and may break when it is long, its edges are drawn on each sheet it stands on, a label stays
+   with what follows it, the closing row with what stands above it, the line that opens a box with the box, and the
+   space under the last line gives way at a sheet's foot. Also here, for every kind of box and for a listing: inside
+   what is held whole no break is offered.
+
+   HOW TO CHANGE IT
+     Which boxes are found, what a label or a closing row is, how high a box may be to stay whole: the engine
+     (measure/siteBoxes.js, measure/boxes.js). The least there is between a last line and the frame: the 3pt
+     below, together with FLOOR_LEFT there. The rules must beat the site's own and the edition's rules for lists
+     and paragraphs on the same element, so each one is given the weight of an id (:not(#pe-a)), not a later place.
+     Each selector ends in one mark, one tag or one class: the browser asks such a rule only of the elements that
+     have it. One that ends in :is([a], [b]) or :last-child is asked of every element of the page, each time the
+     page's styles are worked out (four of them: 30 ms of a count on a page of 160 000 elements).
+*/
+
+/* A box: its edges are drawn on each sheet, so a box that goes on is closed at the foot and opened again at the head;
+   a shadow has no place on paper (it is clipped at the edge of the text, and one that reaches over a sheet's foot
+   leaves a strip there). One that only a shadow drew gets a hairline. */
+html[data-pe] .theme-doc-markdown [data-pe-site-box]:not(#pe-a) {
+	break-inside: auto;
+	box-decoration-break: clone;
+	-webkit-box-decoration-break: clone;
+	box-shadow: none !important;
+}
+html[data-pe] .theme-doc-markdown [data-pe-site-box][data-pe-whole]:not(#pe-a) { break-inside: avoid; }
+html[data-pe] .theme-doc-markdown [data-pe-site-box~='shadow']:not(#pe-a) { border: 0.75pt solid var(--pe-hair) !important; }
+
+/* A box that a sheet cuts with blank under its last block there (a picture too tall for what was left moved on whole):
+   the browser draws the piece it leaves down to the sheet's foot, an empty frame under the last line. The engine marks
+   such a box (data-pe-boxed, measure/breaks.js > boxEnds) and gives it its frame as a picture, a frame for each piece,
+   which ends under the last block where the sheet has blank: the box's own rule and fill go (their colour only, so
+   nothing moves), and the picture stands behind the box's content on a layer of its own that reaches over the rule
+   (--pe-box-w, the rule's width). The layer is cut by the sheets as the box is, so each frame lands on its piece's sheet;
+   it is printed whatever the browser's setting for backgrounds says. */
+html[data-pe] .theme-doc-markdown [data-pe-site-box][data-pe-boxed]:not(#pe-a) {
+	position: relative;
+	z-index: 0;
+}
+// (The picture and the rule's width are the box's own, so they are made known as properties that are not handed down:
+//  written on a box, they have the browser work out that box's style anew and not the style of everything it holds, some
+//  hundred elements a card. The layer below asks for them by name. A browser that does not know such a rule hands them
+//  down as it does any property of a page's own, and draws the same picture.)
+@property --pe-box-cut { syntax: '*'; inherits: false; }
+@property --pe-box-w { syntax: '*'; inherits: false; }
+// (A box of the site's whose colours come and go slowly, a card that answers the pointer, would show its own frame AND its
+//  picture for as long as that takes, on a sheet that is drawn at once as well; and the engine, which reads a colour the
+//  moment it has changed one, would read the old one. Its colours change at once here. On paper nothing moves anyway.)
+html[data-pe] .theme-doc-markdown [data-pe-site-box]:not(#pe-a) {
+	transition: none !important;
+}
+// (while the engine reads the box's own colours, data-pe-box-look, they show: colours only, nothing is laid out anew)
+html[data-pe] .theme-doc-markdown [data-pe-site-box][data-pe-boxed]:not([data-pe-box-look]):not(#pe-a) {
+	border-color: transparent !important;
+	background-color: transparent !important;
+}
+// (all: initial: a rule of the site's for the same part, one that draws nothing as long as the part has no content,
+//  gives the picture nothing: a size, a rule, a turn, display: none)
+html[data-pe] .theme-doc-markdown [data-pe-site-box][data-pe-boxed]:not(#pe-a)::after {
+	all: initial;
+	--pe-box-cut: inherit;
+	--pe-box-w: inherit;
+	content: '';
+	position: absolute;
+	z-index: -1;
+	inset: calc(-1 * var(--pe-box-w, 0px));
+	background: var(--pe-box-cut) !important;
+	pointer-events: none;
+	-webkit-print-color-adjust: exact;
+	print-color-adjust: exact;
+}
+
+/* The floor: the space under the last line. All but 3pt of it is the last block's margin, which the browser cuts off
+   where the sheet ends; as padding it would take the last lines over with it. (A container inside the box that had the
+   padding in its place is closed at each sheet's foot as the box is.) */
+html[data-pe] .theme-doc-markdown [data-pe-box-inner='floor']:not(#pe-a) { box-decoration-break: clone; -webkit-box-decoration-break: clone; }
+html[data-pe] .theme-doc-markdown {
+	[data-pe-site-box~='floor']:not(#pe-a),
+	[data-pe-box-inner='floor']:not(#pe-a) { padding-bottom: 3pt !important; }
+	[data-pe-box-end]:not(#pe-a) { margin-bottom: var(--pe-floor) !important; }
+	// (A block can be both: the last block of a list's last item, where that item is a box inside the box. It
+	//  carries the inner box's floor, so the rule for what stands between steps aside for it. The two weigh the same,
+	//  and which one stood later differed between a built site and the sheet as written.)
+	[data-pe-box-inner]:not(#pe-a):not(:where([data-pe-box-end])) { margin-bottom: 0 !important; }
+}
+
+/* A box that stands in the text has the space of any block of the text under it: what the site gives it there is the
+   screen's, and no measure of the page reaches that (the window's frames of /docs/references/docusaurus-features had
+   7.5pt over them and 15 under them). Not before a main heading, which says itself how far: the cards of a deck keep
+   their 18pt before the title of the next, which asks for 20, and for 14 in a compact print. (With the rule there as
+   well, 11 of 97 decks took a sheet less in the compact print, and three had a hole they did not have before.) */
+html[data-pe] .theme-doc-markdown > [data-pe-site-box]:has(+ :not(h2)) { margin-bottom: var(--pe-gap) !important; }
+
+/* The space over a title that opens a box is the box's own, as the space under its last line is. What a heading keeps to
+   the text before it came on top: the title hung in its card with 28pt over it, 15 at its side and 17 under the last line
+   (/docs/intro). So it did in a strip of its own at the head of a box. (A main heading's rule is the frame.) */
+html[data-pe] .theme-doc-markdown [data-pe-site-box] {
+	> h2:first-child:not(#pe-a), > :first-child > h2:first-child:not(#pe-a) { margin-top: 0 !important; border-top: 0; padding-top: 0.25em; }
+	> h3:first-child:not(#pe-a), > :first-child > h3:first-child:not(#pe-a),
+	> h4:first-child:not(#pe-a), > :first-child > h4:first-child:not(#pe-a),
+	> h5:first-child:not(#pe-a), > :first-child > h5:first-child:not(#pe-a),
+	> h6:first-child:not(#pe-a), > :first-child > h6:first-child:not(#pe-a) { margin-top: 0 !important; }
+}
+
+/* A title alone in the first cell of a grid keeps its space in that cell, out of which no space runs: it came on top of
+   the space under the text before the grid, and stayed at a sheet's head, where every other title gives it up ("Blog
+   Posts" on the same page stood 16px too low). So what holds the cells has that space, and the title none. (Cells that
+   stand one under the other as blocks do come out as before: there the title's space ran out to that same place.)
+   :is() comes first, to say that only a child of the text is meant: the browser reads what is said of the element
+   itself before it looks at its parent, and would look into every div of a page. */
+html[data-pe] div:is(.theme-doc-markdown > div):has(> div:first-child > h2:only-child):not([data-pe-site-box]) { margin-top: var(--pe-h2-above); }
+html[data-pe] div:is(.theme-doc-markdown > div):has(> div:first-child > h3:only-child):not([data-pe-site-box]) { margin-top: calc(var(--pe-h3-above) - 0.25 * var(--pe-h3-size)); }
+html[data-pe] div:is(.theme-doc-markdown > div):has(> div:first-child > h4:only-child):not([data-pe-site-box]) { margin-top: calc(var(--pe-h4-above) - 0.25 * var(--pe-h4-size)); }
+html[data-pe] .theme-doc-markdown {
+	> div:not([data-pe-site-box]) > div:first-child > h2:only-child,
+	> div:not([data-pe-site-box]) > div:first-child > h3:only-child,
+	> div:not([data-pe-site-box]) > div:first-child > h4:only-child { margin-top: 0 !important; }
+}
+
+/* The last box of a page leaves the space under it to the closing lines of the edition: they give some of theirs up where
+   that saves a sheet (data-pe-tight), and a card's own 24 px kept it all but 3 px of the 15. */
+html[data-pe] .theme-doc-markdown {
+	[data-pe-site-box]:not(#pe-a):has(+ .pe-colophon),
+	[data-pe-whole]:not(#pe-a):has(+ .pe-colophon),
+	[data-pe-tall]:not(#pe-a):has(+ .pe-colophon) { margin-bottom: 0 !important; }
+}
+
+/* A label stays whole and with what follows it, and so do the first lines of a box's text; a closing row stays whole
+   and with what stands above it, and so does a last line. The line that opens a box stays with the box. */
+html[data-pe] .theme-doc-markdown [data-pe-box-head]:not(#pe-a) { break-inside: avoid; break-after: avoid; }
+/* (a label whose bar keeps room for a control on the screen, 36 px for a label of 18 in every card, stands as close to
+   its words as a note's does) */
+html[data-pe] .theme-doc-markdown [data-pe-box-head='label']:not(#pe-a) { height: auto !important; min-height: 0 !important; margin-bottom: var(--pe-box-head-gap) !important; }
+/* (under another block of the box, a question, it stands no closer to that than to its words) */
+html[data-pe] .theme-doc-markdown [data-pe-box-head='label']:not(:is(:first-child, #pe-a)) { padding-top: var(--pe-box-head-gap) !important; }
+html[data-pe] .theme-doc-markdown {
+	[data-pe-box-row]:not(#pe-a),
+	[data-pe-box-end='line']:not(#pe-a) { break-inside: avoid; break-before: avoid; }
+}
+html[data-pe] .theme-doc-markdown [data-pe-box-under]:not(#pe-a) { break-before: avoid; }
+/* (a list of two or three items right before that row is let go: its last item stays with the row, not all of them) */
+html[data-pe] .theme-doc-markdown [data-pe-box-loose] > li:not(#pe-a) { break-after: auto; }
+
+/* A list in a closing row that has no markers is a row of tags: the edition's own space around a list is not for it.
+   (Its items are freed from the rule that ties a list's first two and last two items: in a row that tie ran out to
+   the whole box, and cut it where it had room.) */
+html[data-pe] .theme-doc-markdown [data-pe-box-list]:not(#pe-a) { margin: 0 !important; padding: 0 !important; }
+/* (One id more than the rule above, which it has to beat. With the same weight it won by standing later, and a built
+   site's minifiers move rules: there the row of tags stood at the left of every card's foot, on 26 pages of one site.
+   A rule that wins over another must weigh more: lib/print/__tests__/print-css-order.test.mjs.) */
+html[data-pe] .theme-doc-markdown [data-pe-box-list='end']:not(#pe-a):not(#pe-b) { margin-left: auto !important; }
+html[data-pe] .theme-doc-markdown [data-pe-box-list] > li:not(#pe-a) { margin: 0 !important; break-before: auto; break-after: auto; }
+/* (and a paragraph that ends a part of the row, the line of a source, has no space of a paragraph under it) */
+html[data-pe] .theme-doc-markdown [data-pe-box-row] p:last-child:not(#pe-a) { margin-bottom: 0 !important; }
+/* (and the one paragraph of a row that a box ends with has that space halved over and under it: in a row it stays inside
+   the box, on top of the box's own. A deck's header that is only the line that counts its cards had 14px over that line
+   and 28 under it, as if one of the screen's controls had kept its room there. Given up whole, the 12px move every line
+   of such a page: over 31 of them a sheet was saved, and on another a third of a sheet was left empty.) */
+html[data-pe] .theme-doc-markdown [data-pe-site-columns][data-pe-box-end] > p:only-of-type:not(#pe-a) { margin: calc(var(--pe-gap) / 2) 0 !important; }
+
+/* A container that only wraps is a plain block, so that the break rules see through it; in a box that may break and has
+   a closing row it has no box at all. */
+html[data-pe] .theme-doc-markdown [data-pe-plain]:not(#pe-a) { display: block !important; }
+html[data-pe] .theme-doc-markdown [data-pe-site-box][data-pe-tall] [data-pe-plain='through']:not(#pe-a) { display: contents !important; }
+
+/* Columns with room for one only are no columns: one inside another set of columns (as the sheets are counted) runs
+   on empty at a sheet's foot, and leaves the box's floor alone overleaf. */
+html[data-pe] .theme-doc-markdown [data-pe-one-column]:not(#pe-a) { columns: auto !important; }
+
+/* ---------------------------------------------------------------- inside what is held whole */
+/* No break is offered inside a box or a listing that is held whole. The browser may not break there, but it takes note
+   of the places, and the note hides a better place above the box: where a heading stays with a card held whole, and
+   the closing lines of the edition stay with the card, those lines stood alone overleaf or were cut themselves at 110
+   of 800 heights tried, with the place above the heading free (under a listing of 12 lines at 98 of 800).
+   break-before, on all but a first child: what a first or a last child asks for runs out to the box itself, and would
+   tie it to its neighbours. So does what any part of a row asks that a box opens with (the parts of a window's title
+   strip): the engine marks that row. And so does what the first block IN FLOW asks, which need not be a first child:
+   a table's first row behind the columns the edition gives it (`colgroup + *`: tables of a reference page were tied
+   to one another six on end, and 68% of a sheet stayed empty), or a block behind something that is off paper,
+   absolute or floated, which the engine finds and marks (data-pe-foremost, measure/boxes.js > readForemost).
+   Nor on what stands in columns: the browser breaks those between their items too,
+   and set all of them in the first column. Lines are held by break-inside, not by a high number of orphans: that number is
+   inherited, and the browser would work out the style of everything inside each box again. One selector for each tag,
+   so that it asks only the elements of that tag. */
+html[data-pe] .theme-doc-markdown [data-pe-whole] {
+	p,
+	li,
+	dt,
+	dd,
+	figcaption {
+		break-inside: avoid;
+	}
+	p,
+	li,
+	ul,
+	ol,
+	dl,
+	dt,
+	dd,
+	div,
+	section,
+	article,
+	aside,
+	header,
+	footer,
+	nav,
+	form,
+	figure,
+	figcaption,
+	blockquote,
+	details,
+	pre,
+	table,
+	thead,
+	tbody,
+	tfoot,
+	tr,
+	h2,
+	h3,
+	h4,
+	h5,
+	h6,
+	hr,
+	.katex-display {
+		&:not(:is(:first-child, [data-pe-foremost], colgroup + *, [data-pe-cols] > *, [data-pe-site-columns] > *)) { break-before: avoid; }
+	}
+}
+/* A main heading in such a box, where the reader has each main section on a new sheet: that rule (_headings.scss)
+   weighs what the list above weighs, and in a built site it stands later. The box was then torn, two lines in an
+   empty tint as high as the sheet and its heading on the next. One id here, for the heading alone. */
+html[data-pe] .theme-doc-markdown [data-pe-whole] h2:not(#pe-a):not(:is(:first-child, [data-pe-foremost], colgroup + *, [data-pe-cols] > *, [data-pe-site-columns] > *)) { break-before: avoid; }
+/* And it keeps the room over it there: the rule for sections takes a main heading's margin off, for it opens a sheet.
+   This one opens none (a made note: 0 px over it, where a third-level heading beside it had 16). Not one that
+   stands right under a heading with nothing under it: those close up, here as in the text (_headings.scss). */
+html[data-pe][data-pe-breaks='section'] .theme-doc-markdown [data-pe-whole] h2:not(#pe-a):not(:where([data-pe-after='bare'])):not(:is(:first-child, [data-pe-foremost], colgroup + *, [data-pe-cols] > *, [data-pe-site-columns] > *)) { margin-top: var(--pe-h2-above) !important; }
+html[data-pe] .theme-code-block[data-pe-short] .token-line:not(:first-child) { break-before: avoid; }

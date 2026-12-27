@@ -1,0 +1,528 @@
+/* print/_code.scss — code: inline code (a quiet tint, never a box), listings (frame, title bar, language label,
+   listings side by side, type fitted to the column down to a floor and one size a page, where a listing may be
+   cut, lines that wrap with a hook, line numbers, marked lines with a bar and a sign), a plain <pre>, the paper
+   palette of the code's colours, the ink saver (data-pe-ink="gray": no tints, grey code, and the same for links,
+   labels and boxes, kept in one place), and pseudocode.
+
+   HOW TO CHANGE IT
+     A listing's type: --pe-code-size, its floor --pe-code-min and the wrapping size --pe-code-wrap
+     (_tokens.scss, by text size); its leading: --pe-code-leading; the space inside its frame: --pe-code-pad. The
+     marks a listing and its lines carry, and where a listing may be cut: the engine (fit/code.js); no rule here
+     counts lines. A colour of the code: the --pe-tk-* tokens (_tones.scss). A new kind of marked line (a magic
+     comment of shared/wiring): its class in the marked lines' selectors, a fill, bar and sign of its own, and a
+     line in the ink saver's list.
+*/
+
+/* Inline code: a quiet tint, never a box. No padding above and below: Chrome sets the box of a piece of code on a whole
+   pixel when it paints a sheet, and the words in it lower by the box's padding. With 0.3pt (0.4px) a name in code stood
+   0.4px under the baseline of the words around it, or 0.6px over it (194 of the lines of one reference page, read from
+   its PDF). Whole pixels are safe as well (0.75pt); a part of one is not. */
+html[data-pe] .theme-doc-markdown :not(pre) > code {
+	font-family: var(--pe-mono) !important;
+	font-size: 0.88em !important;
+	color: var(--pe-ink) !important;
+	background: var(--pe-chip) !important;
+	border: 0 !important;
+	border-radius: 2pt !important;
+	padding: 0 2.6pt !important;
+	vertical-align: baseline !important;
+	font-variant-ligatures: none;
+	overflow-wrap: break-word;
+}
+html[data-pe] .theme-doc-markdown a > code { color: var(--pe-accent) !important; }
+/* A key cap keeps its outline but stays inside its line: the screen's padding made it 0.8px taller than the line,
+   and on a line that opens a sheet the part above the line was painted at the foot of the sheet before (slivers
+   of the outlines in the bottom margin). With no padding above and below it is 2px clear of the line's edges
+   (0.1em still left a faint sliver on the dark sheet at 60 dpi). */
+html[data-pe] .theme-doc-markdown kbd { padding-top: 0 !important; padding-bottom: 0 !important; }
+html[data-pe] .theme-doc-markdown h2 code,
+html[data-pe] .theme-doc-markdown h3 code,
+html[data-pe] .theme-doc-markdown h4 code,
+html[data-pe] .theme-doc-markdown h5 code { background: none !important; padding: 0 !important; font-size: 0.94em !important; }
+
+/* ---------------------------------------------------------------- listings (code blocks) */
+
+/* A listing that runs on to the next sheet has one frame: it is open where the sheet cuts it, with no rule and no
+   round corner there, so that its parts read as one listing and not as two. What the frame is drawn with has
+   names (--pe-frame-*), which a listing that stands on another ground sets instead of the border itself: the
+   picture and the two boxes below draw a cut listing's frame with the same. */
+html[data-pe] .theme-code-block {
+	--pe-frame-line: var(--pe-hair);
+	--pe-frame-ground: var(--pe-code-bg);
+	--pe-frame-w: 0.75pt;
+	--pe-frame-r: 3pt;
+	container-type: inline-size;
+	position: relative;
+	margin: 2pt 0 var(--pe-gap) !important;
+	background: var(--pe-frame-ground) !important;
+	border: var(--pe-frame-w) solid var(--pe-frame-line) !important;
+	border-radius: var(--pe-frame-r) !important;
+	box-shadow: none !important;
+	overflow: visible !important;
+	box-decoration-break: slice;
+	-webkit-box-decoration-break: slice;
+}
+/* A listing a sheet cuts with rows of blank under its last line there (lines that stay together moved on whole:
+   a result table's last rows, a run held by the cut rules, a line that wraps). A box that a sheet cuts is drawn
+   to the sheet's foot, so the frame ran on beside the blank, empty, for up to five rows. The engine marks such a
+   listing and gives it a picture of its fill and side rules that ends under the last line of each sheet
+   (--pe-frame-cut: measure/breaks.js > framePaint), which stands for the listing's own frame: a broken box's
+   picture is drawn down the box as if it were whole, so each stretch lands on its sheet. A picture has no round
+   corners (layers are rectangles, and a transparent side border leaves the corner's arc half drawn), so the rule
+   across the listing's head and the one across its foot, with their corners, are two boxes: one in the listing's
+   first part (its title bar, or its code), one in its last, placed from parts that have no border of their own
+   (in a box a sheet cuts, Chrome reckons a `top` from the border's outer edge, 1 px too high: the label below).
+   They stand under everything in the listing and over its picture; the label keeps the gap it covers in the head
+   rule. Where the sheet cuts the listing the frame is open, as before.
+   The head's box is placed absolutely from the listing's first part. The foot's is NOT: it is a block of the
+   text's flow, the last in the listing, drawn back over the end of the code by its own height (a margin) and
+   set down onto the frame's line (a relative `top`), so it adds nothing to the listing's height. Placed
+   absolutely from the foot it stood wrong wherever the listing stands in a box that repeats its rule and
+   padding at a cut (a card, an admonition): in a box a sheet cuts, Chrome places what is placed absolutely as
+   if the outer box added nothing at the cut, so the rule ran through the last line of code, as far above the
+   listing's end as the outer box's rule and padding at the cut are tall (18 px in a card: every framed listing
+   of the cards site). A block of the flow is laid where the flow ends. */
+html[data-pe] .theme-code-block[data-pe-framed]:not(#pe-a) {
+	z-index: 0;
+	border-color: transparent !important;
+	background: var(--pe-frame-cut) !important;
+}
+// (The picture is the listing's own, asked for by the rule above alone: not handed down to every word of the listing.
+//  See --pe-rule-cut in _dropdowns-tabs.scss.)
+@property --pe-frame-cut { syntax: '*'; inherits: false; }
+html[data-pe] .theme-code-block[data-pe-framed] > div { position: relative; }
+html[data-pe] .theme-code-block[data-pe-framed][data-pe-lang]::before { z-index: 1; }
+/* THE FOOT'S BLOCK STANDS IN EVERY LISTING, marked or not, and is drawn in a marked one only. The mark is written
+   when the engine has read all it reads of the sheets, so it may change paint and nothing else; and a block that
+   must stay with the code above it is not nothing to the browser: with it Chrome kept a listing's last rows on a
+   sheet, without it they went to the next. Standing in a marked listing only, the block so moved the page after
+   it was read: every rule, frame and sheet number was then painted for a page that no longer stood. (The public
+   window-functions page, small type, compact, by sections, everything open: a listing printed without its frame
+   beside rules that stopped at its title, and rules on the five sheets after it ran on beside blank or had gaps.) */
+html[data-pe] .theme-code-block > div:last-child::after {
+	content: '';
+	display: block;
+	position: relative;
+	top: var(--pe-frame-w);
+	box-sizing: border-box;
+	height: calc(var(--pe-frame-r) + 1pt);
+	margin: calc(-1 * (var(--pe-frame-r) + 1pt)) calc(-1 * var(--pe-frame-w)) 0;
+	break-before: avoid;
+	break-inside: avoid;
+	pointer-events: none;
+}
+html[data-pe] .theme-code-block[data-pe-framed] > div:first-child::before,
+html[data-pe] .theme-code-block[data-pe-framed] > div:last-child::after {
+	content: '';
+	z-index: -1;
+	box-sizing: border-box;
+	height: calc(var(--pe-frame-r) + 1pt);
+	border: var(--pe-frame-w) solid var(--pe-frame-line);
+	pointer-events: none;
+}
+html[data-pe] .theme-code-block[data-pe-framed] > div:first-child::before {
+	position: absolute;
+	top: calc(-1 * var(--pe-frame-w));
+	left: calc(-1 * var(--pe-frame-w));
+	right: calc(-1 * var(--pe-frame-w));
+	border-bottom: 0;
+	border-radius: var(--pe-frame-r) var(--pe-frame-r) 0 0;
+}
+html[data-pe] .theme-code-block[data-pe-framed] > div:last-child::after {
+	border-top: 0;
+	border-radius: 0 0 var(--pe-frame-r) var(--pe-frame-r);
+}
+/* THE FOOT ALONE (measure/breaks.js > FRAME_OVER). Where a listing's code fits a sheet and the rule under it does
+   not, the foot's block goes to the next sheet by itself (the browser has no better place to cut: the lines stay
+   together and the label above is held to them). The engine's picture then closes the frame on the sheet that
+   shows the last line, and says so with the mark's value: the block draws nothing where it stands, 6 px of
+   blank at a sheet's head where a closing rule stood with nothing over it. Paint only, as the mark is. */
+html[data-pe] .theme-code-block[data-pe-framed='over'] > div:last-child::after { border-color: transparent; }
+/* (a code editor's listing has square corners at its foot, and its second one none and no rule at its head:
+   print/_paper-forms.scss) */
+html[data-pe] .pe-editor .theme-code-block[data-pe-framed] > div:last-child::after { border-radius: 0; }
+html[data-pe] .pe-editor .theme-code-block + .theme-code-block[data-pe-framed] > div:first-child::before { border-top: 0; border-radius: 0; }
+html[data-pe] .theme-code-block[data-pe-short] { break-inside: avoid; }
+/* Listings side by side (the site's CodeGrid, the engine marks it): the cell's screen ground goes, since every
+   listing has its own fill and frame (it stood as a near-black slab on the light sheet), and nothing scrolls on
+   paper. The space under and between them is any listing's own: a listing's space above stands inside its cell,
+   so the grid gives the rest and the last listing of a cell gives none (with the grid's screen gaps on top of the
+   listings' own there were 25 px where 12 belong). Two side by side are read against each other and stay on one
+   sheet. */
+html[data-pe] .theme-doc-markdown [data-pe-codecell] { background: none !important; overflow: visible !important; break-inside: avoid; }
+html[data-pe] .theme-doc-markdown [data-pe-codecell] > .theme-code-block:last-child { margin-bottom: 0 !important; }
+html[data-pe] .theme-doc-markdown [data-pe-codegrid] {
+	gap: calc(var(--pe-gap) - 2pt) 8pt !important;
+	margin: 0 0 var(--pe-gap) !important;
+	grid-auto-rows: auto !important;
+}
+/* A grid whose listings side by side would print under 7pt (of 8), or wrap, is stacked (the engine marks it): each has
+   the column's width and is cut, or kept whole, as any listing. None of them is set under 7.5pt (of 8): a line
+   that does not fit there wraps. */
+html[data-pe] .theme-doc-markdown [data-pe-codegrid][data-pe-stack] { grid-template-columns: minmax(0, 1fr) !important; }
+html[data-pe] .theme-doc-markdown [data-pe-codegrid][data-pe-stack] > [data-pe-codecell] { break-inside: auto; }
+html[data-pe] [data-pe-codegrid][data-pe-stack] .theme-code-block { --pe-code-min: calc(0.9375 * var(--pe-code-size)); --pe-code-wrap: var(--pe-code-min); }
+/* Dark tone, a listing inside a tinted box: the box's fill (about #2f373d for a note) is as light as the frame's
+   hairline, so the frame vanished and the language label stood on nothing, half on the box and half on the
+   listing. The next step of hairline (1.5:1 on the box, as the frame is on the sheet) brings the frame back and
+   the label sits in a gap of its top rule, as on every other dark listing. */
+html[data-pe][data-pe-tone='dark'] .theme-admonition .theme-code-block { --pe-frame-line: var(--pe-hair-2); }
+
+/* The shared stylesheet asks the browser, in print, to darken the pale code of a dark-mode page for white paper
+   (shared/css/_code-blocks.scss: print-color-adjust: economy on every line of a listing, with !important). On a
+   dark sheet that would dim every listing, so the dark edition takes the lines back. */
+html[data-pe][data-pe-tone='dark'] .theme-code-block .token-line:not(#pe-a),
+html[data-pe][data-pe-tone='dark'] .theme-code-block .token-line:not(#pe-a) > [class*='codeLineNumber'] {
+	print-color-adjust: exact !important;
+	-webkit-print-color-adjust: exact !important;
+}
+
+html[data-pe] .theme-code-block :where(div):not(:not([class*='codeBlockTitle'])) {
+	font: 600 7.4pt/1.3 var(--pe-sans) !important;
+	color: var(--pe-ink-2) !important;
+	background: var(--pe-wash) !important;
+	border: 0 !important;
+	border-bottom: 0.75pt solid var(--pe-hair) !important;
+	border-radius: 2.4pt 2.4pt 0 0 !important;
+	padding: 4pt 8pt !important;
+	break-after: avoid;
+}
+/* An editor whose code is empty is its title bar alone (forms/editor.js): no second rule under it. */
+html[data-pe] .theme-code-block :where(div):not(:not([class*='codeBlockTitle'])):last-child { border-bottom: 0 !important; }
+html[data-pe] .theme-code-block :where(div):not(:not([class*='codeBlockContent'])) { background: none !important; border-radius: 0 !important; }
+/* The language label stands at the listing's top right. In a title bar it has the title's inset above it and a line
+   as tall as the title's, so both stand on one baseline (with a line of its own height it stood 0.75 or 1.5pt
+   higher, as the two were rounded). It floats: a title too long for its bar turns beside it, not under it. */
+html[data-pe] .theme-code-block[data-pe-lang]::before {
+	content: attr(data-pe-lang);
+	position: relative;
+	float: right;
+	margin: 4pt calc(8pt - 0.08em) 0 8pt;
+	font: 600 6.4pt/1 var(--pe-sans);
+	line-height: calc(1.3 * 7.4pt);
+	letter-spacing: 0.08em;
+	text-transform: uppercase;
+	color: var(--pe-ink-3);
+}
+/* Without a title bar the label sits on the frame's top edge, like a legend, where no line of code can run under
+   it. It keeps the place it has in the flow (the first thing in the box) and a margin moves it from there: in a
+   listing a sheet cuts, Chrome reckons a `top` from 1 px too high, and the frame's rule ran through the letters.
+   Behind it the rule is open: one row of the listing's own fill lies over it (whole pixels, as Chrome snaps the
+   rule to one). The ink saver takes the fill away; there the row has the colour of what the listing sits on, the
+   sheet or a tinted box (the engine: --pe-legend-bg).
+   A listing that opens a sheet has no room above it: what is drawn there is cut off, and comes out at the foot of
+   the sheet before. There the label stands inside the frame, clear of a whole rule (it hung right under the gap).
+   No mark says which listing that is; the label's box tells it by being cut. It begins 2 px above the frame, so on
+   the sheet before, and its line goes on to the next. That line is taller than the box and stands at the box's end,
+   3 px up; Chrome sees to that only where a box begins, so on the next sheet the line stands 3 px lower. And each
+   part of a cut box draws its ground anew (clone): there the row falls under the rule, on the same fill. */
+html[data-pe] .theme-code-block[data-pe-lang]:not(:has([class*='codeBlockTitle']))::before {
+	--pe-row: var(--pe-code-bg);
+	float: none;
+	position: absolute;
+	right: 8pt;
+	margin: -3px 0 0;
+	padding: 0 3.5pt;
+	height: 8px;
+	line-height: 11px;
+	align-content: unsafe end;
+	box-decoration-break: clone;
+	-webkit-box-decoration-break: clone;
+	background: linear-gradient(var(--pe-row), var(--pe-row)) 0 2px / 100% 1px no-repeat;
+}
+/* Firefox and WebKit stand the line 3px up on the next sheet too, where nothing is above it but the edge: the word's
+   upper half was cut off. For them the numbers the label had before it was set under a whole rule. */
+@supports (-moz-appearance: none) or (font: -apple-system-body) {
+	html[data-pe] .theme-code-block[data-pe-lang]:not(:has([class*='codeBlockTitle']))::before {
+		margin-top: -4px;
+		height: auto;
+		line-height: 1;
+		align-content: normal;
+		background-position: 0 3px;
+	}
+}
+/* Compact has 4pt inside the frame where Regular has 6: the word reaches into the first line there, and the band of
+   a marked first line, which comes later in the page, was painted over its lower half. The word goes over the band
+   (in Compact only: a part with a z-index is written last on its sheet, and is copied out last). */
+html[data-pe][data-pe-density='compact'] .theme-code-block[data-pe-lang]:not(:has([class*='codeBlockTitle']))::before { z-index: 1; }
+html[data-pe][data-pe-ink='gray'] .theme-code-block[data-pe-lang]:not(:has([class*='codeBlockTitle']))::before { --pe-row: var(--pe-legend-bg, var(--pe-sheet)); }
+html[data-pe] .theme-code-block pre {
+	margin: 0 !important;
+	padding: 0 !important;
+	background: none !important;
+	color: var(--pe-ink) !important;
+	border: 0 !important;
+	border-radius: 0 !important;
+	overflow: visible !important;
+	font-size: var(--pe-code-size) !important;
+}
+html[data-pe] .theme-code-block pre code {
+	display: block !important;
+	float: none !important;
+	min-width: 0 !important;
+	width: auto !important;
+	margin: 0 !important;
+	padding: var(--pe-code-pad) 8pt !important;
+	/* A listing that runs on to the next sheet opens and closes each part with the same inset: the space inside
+	   the frame is said again at the cut, though the frame is not. */
+	box-decoration-break: clone;
+	-webkit-box-decoration-break: clone;
+	background: none !important;
+	border: 0 !important;
+	font-family: var(--pe-mono) !important;
+	font-size: var(--pe-code-size) !important;
+	/* A whole number of pixels to a line (the second declaration, where the browser knows round()): Chrome sets
+	   each line on a whole pixel, so a fraction adds up to one extra pixel every seventh line, a pitch a careful
+	   eye sees in a long listing; the site's own screen rule rounds the same way. */
+	line-height: var(--pe-code-leading) !important;
+	line-height: round(nearest, calc(var(--pe-code-leading) * 1em), 1px) !important;
+	white-space: pre-wrap !important;
+	overflow-wrap: anywhere;
+	font-variant-ligatures: none;
+	tab-size: 8;
+}
+/* A listing that draws (a result table with side rules, a tree of folders; the engine marks it): its lines stand no
+   further apart than the upright sign is tall (--pe-code-sign, in em, measured), less a tenth of a pixel for the
+   edges to meet in, or the rules break at every line. Whole pixels here too, rounded down. */
+html[data-pe] .theme-code-block[data-pe-drawn] pre code {
+	line-height: var(--pe-code-sign) !important;
+	line-height: min(round(nearest, calc(var(--pe-code-leading) * 1em), 1px), round(down, calc(var(--pe-code-sign) * 1em - 0.1px), 1px)) !important;
+}
+/* A line of such signs alone, as a table's level rules, whose face steps wider or narrower than the code's: its signs
+   are set closer (--pe-code-step) or larger (--pe-code-level), so that they take the code's step and its corners and
+   joints stand on the side rules of the rows. */
+html[data-pe] .theme-code-block .token-line[data-pe-level] {
+	font-size: calc(var(--pe-code-level, 1) * 1em) !important;
+	letter-spacing: var(--pe-code-step, normal) !important;
+	word-spacing: calc(0.6em / var(--pe-code-level, 1) - 0.6em - var(--pe-code-step, 0em)) !important;
+}
+/* Fit: a block's natural width in em comes from the engine (--pe-code-em). The type shrinks until its longest
+   line fits whatever width the paper gives, down to a floor; under the floor the line wraps. No script runs at
+   print time, so another paper size in the native dialog still fits. A listing that could be larger than the size
+   the page's listings share is told that size (--pe-code-page); on a landscape sheet of its own it is not held to it. */
+html[data-pe][data-pe-code='fit'] .theme-code-block pre code {
+	font-size: clamp(var(--pe-code-min), calc((100cqw - 10pt - var(--pe-edge, 8pt)) / var(--pe-code-em, 1)), var(--pe-code-page, var(--pe-code-size))) !important;
+}
+html[data-pe] .pe-land .theme-code-block { --pe-code-page: initial !important; }
+/* A block with a line too long for any readable size is not shrunk to the floor only to wrap anyway: it keeps a
+   comfortable size and its long lines wrap, hanging (the engine marks it). It gives up a twentieth of that size at
+   the most, where a line that just misses its row then has room in it (--pe-near-em: that line's width). */
+html[data-pe][data-pe-code='fit'] .theme-code-block[data-pe-long] pre code {
+	font-size: clamp(calc(0.95 * var(--pe-code-wrap)), calc((100cqw - 10pt - var(--pe-edge, 8pt)) / var(--pe-near-em, 1)), var(--pe-code-wrap)) !important;
+}
+html[data-pe] .theme-code-block .token-line { display: block !important; }
+html[data-pe] .theme-code-block .token-line {
+	color: var(--pe-ink) !important;
+	margin-top: var(--pe-above, 0);
+	padding-left: calc(var(--pe-gutter, 0ch) + var(--pe-hang, 2ch));
+	text-indent: calc(-1 * var(--pe-gutter, 0ch) - var(--pe-hang, 2ch));
+	break-inside: avoid;
+}
+/* Where a listing that must break may be cut is the engine's to say (fit/code.js): after a line it holds, never.
+   Six lines of text stay on each sheet, and a cut near a blank line falls at it. The blank lines of such a listing
+   are space above the next line (--pe-above): the browser drops it where a sheet begins. */
+html[data-pe] .theme-code-block .token-line[data-pe-hold] { break-after: avoid; }
+/* Tab stops are counted from the edge the wrapped rows hang from, so a line that holds a tab hangs by one whole
+   stop: its first tab is then as wide as its others (the engine marks the lines). */
+html[data-pe] .theme-code-block .token-line[data-pe-tabs] { --pe-hang: 8ch; }
+/* A line that wraps says so: a small hook in the hanging indent, from its second row to its last. It is drawn
+   with two borders (crisp at any size, and not text, so it is not copied with the code); the engine marks the
+   lines that wrap at the sheet's width, and says where their turned rows hang (--pe-hang): under the words of the
+   comment that ends the line, or one step in from the line's first letter. The last row is never one short word
+   where the row before it can spare another (a browser that does not know the rule breaks the line as ever). */
+html[data-pe] .theme-code-block .token-line[data-pe-wraps] { position: relative; text-wrap-style: pretty; }
+html[data-pe] .theme-code-block .token-line[data-pe-wraps]::after {
+	content: '';
+	position: absolute;
+	box-sizing: border-box;
+	top: 1.14lh;
+	bottom: 0.44lh;
+	left: calc(var(--pe-line-pad, 0pt) + var(--pe-gutter, 0ch) + var(--pe-hang, 2ch) - 1.62ch);
+	width: 1.05ch;
+	border-left: 0.6pt solid var(--pe-ink-3);
+	border-bottom: 0.6pt solid var(--pe-ink-3);
+	border-bottom-left-radius: 1.4pt;
+}
+/* Numbered listings: each number sits in a gutter as wide as the last one, in the colour of a label; a line that
+   wraps hangs clear of the gutter. The numbers are generated content, so they are not copied with the code. */
+html[data-pe] .theme-code-block[data-pe-numbered] { --pe-gutter: calc(var(--pe-digits, 2) * 1ch + 1.6ch); }
+html[data-pe] .theme-code-block [class*='codeLineNumber'] {
+	display: inline-block !important;
+	position: static !important;
+	width: calc(var(--pe-digits, 2) * 1ch) !important;
+	margin: 0 1.6ch 0 0 !important;
+	padding: 0 !important;
+	background: none !important;
+	text-align: right !important;
+	text-indent: 0 !important;
+	color: var(--pe-label) !important;
+	/* (On the screen a marked line's bar and sign stand on its number: the bar beside the cell, the sign in the
+	   number's place. On paper the line itself carries both, below, and the number is a number.) */
+	box-shadow: none !important;
+}
+html[data-pe] .theme-code-block [class*='codeLineNumber']::before { content: counter(line-count) !important; font-weight: 400 !important; opacity: 1 !important; }
+html[data-pe] .theme-code-block [class*='codeLineContent'] { padding: 0 !important; }
+html[data-pe] .theme-code-block .token-line.theme-code-block-highlighted-line,
+html[data-pe] .theme-code-block .token-line.code-block-error-line,
+html[data-pe] .theme-code-block .token-line.code-block-success-line,
+html[data-pe] .theme-code-block .token-line.code-block-warning-line,
+html[data-pe] .theme-code-block .token-line.code-block-added-line,
+html[data-pe] .theme-code-block .token-line.code-block-removed-line {
+	display: block !important;
+	margin: var(--pe-above, 0) -8pt 0 calc(-1 * var(--pe-edge, 8pt)) !important;
+	padding: 0 8pt 0 calc(var(--pe-edge, 8pt) - 2px + var(--pe-gutter, 0ch) + var(--pe-hang, 2ch)) !important;
+	--pe-line-pad: calc(var(--pe-edge, 8pt) - 2px);
+	background: var(--pe-band) !important;
+	/* The bar is a border, not an inset shadow: Chrome stores a shadow in the PDF as a picture per line, and it
+	   left a hairline in the bar's colour along the top and bottom of every band. Its width is whole pixels, and the
+	   padding above takes off the same: Chrome floors a border to whole pixels (2 pt drew 2 px), so a width in pt
+	   set a marked line half a point left of the plain lines around it. */
+	box-shadow: none !important;
+	border-left: 2px solid var(--pe-band-bar) !important;
+}
+html[data-pe] .theme-code-block .token-line.code-block-error-line,
+html[data-pe] .theme-code-block .token-line.code-block-removed-line { background: var(--pe-bad) !important; border-left-color: var(--pe-bad-bar) !important; }
+html[data-pe] .theme-code-block .token-line.code-block-success-line,
+html[data-pe] .theme-code-block .token-line.code-block-added-line { background: var(--pe-good) !important; border-left-color: var(--pe-good-bar) !important; }
+html[data-pe] .theme-code-block .token-line.code-block-warning-line { background: var(--pe-warn) !important; border-left-color: var(--pe-warn-bar) !important; }
+/* A band's colour is lost on a one-colour printer, so a line that means "wrong", "right", "careful", "added" or
+   "removed" also carries a sign in the gutter. A listing that holds such a line has a wider left edge, so the
+   sign stands clear of the code. */
+html[data-pe] .theme-code-block:has(.code-block-error-line, .code-block-success-line, .code-block-warning-line, .code-block-added-line, .code-block-removed-line) { --pe-edge: 13pt; }
+html[data-pe] .theme-code-block:has(.code-block-error-line, .code-block-success-line, .code-block-warning-line, .code-block-added-line, .code-block-removed-line) pre code { padding-left: var(--pe-edge) !important; }
+html[data-pe] .theme-code-block .token-line[class*='code-block-'] { position: relative; }
+html[data-pe] .theme-code-block .token-line[class*='code-block-']::before {
+	position: absolute !important;
+	left: 2pt !important;
+	top: 0 !important;
+	width: auto !important;
+	text-indent: 0 !important;
+	font-weight: 600 !important;
+	opacity: 1 !important;
+}
+html[data-pe] .theme-code-block .token-line.code-block-error-line::before { content: '\00d7' !important; color: var(--pe-bad-ink) !important; }
+html[data-pe] .theme-code-block .token-line.code-block-success-line::before { content: '\2713' !important; color: var(--pe-good-ink) !important; }
+html[data-pe] .theme-code-block .token-line.code-block-warning-line::before { content: '!' !important; color: var(--pe-warn-ink) !important; }
+html[data-pe] .theme-code-block .token-line.code-block-added-line::before { content: '+' !important; color: var(--pe-good-ink) !important; }
+html[data-pe] .theme-code-block .token-line.code-block-removed-line::before { content: '\2212' !important; color: var(--pe-bad-ink) !important; }
+
+/* A plain <pre> (written by hand in a table cell or a box, not a fenced block) is set as code is. Its lines are
+   lines of one text, so the browser itself keeps six of them on each side of a cut. */
+html[data-pe] .theme-doc-markdown pre:not(:is(.theme-code-block pre, [class*='printCopy_'], [data-pe-gen] pre)) {
+	margin: 2pt 0 var(--pe-gap) !important;
+	padding: var(--pe-code-pad) 8pt !important;
+	background: var(--pe-code-bg) !important;
+	color: var(--pe-ink) !important;
+	border: 0.75pt solid var(--pe-hair) !important;
+	border-radius: 3pt !important;
+	box-shadow: none !important;
+	overflow: visible !important;
+	font: 400 var(--pe-code-size)/var(--pe-code-leading) var(--pe-mono) !important;
+	white-space: pre-wrap !important;
+	overflow-wrap: anywhere;
+	font-variant-ligatures: none;
+	orphans: 6;
+	widows: 6;
+}
+html[data-pe] .theme-doc-markdown pre:not(:is(.theme-code-block pre, [class*='printCopy_'], [data-pe-gen] pre)) code { font: inherit !important; color: inherit !important; background: none !important; padding: 0 !important; border: 0 !important; }
+/* Where it ends a table's cell, and where a listing does, there is no more room under it than over it: the cell has
+   a space of its own, and the gap to a next block came on top of that (6pt over the box and 14pt under it, on
+   /docs/print-lab/code/). */
+html[data-pe] .theme-doc-markdown td > pre:last-child { margin-bottom: 2pt !important; }
+html[data-pe] .theme-doc-markdown td > .theme-code-block:last-child { margin-bottom: 2pt !important; }
+
+/* The paper palette: token colours are inline styles of the screen theme, so each kind is set here with
+   !important. Tuned for white paper, four hues. */
+html[data-pe] .token-line .token { color: var(--pe-ink) !important; font-style: normal !important; font-weight: 400 !important; }
+html[data-pe] .token-line .token.comment,
+html[data-pe] .token-line .token.prolog,
+html[data-pe] .token-line .token.cdata,
+html[data-pe] .token-line .token.doctype { color: var(--pe-tk-comment) !important; font-style: italic !important; }
+html[data-pe] .token-line .token.keyword,
+html[data-pe] .token-line .token.atrule,
+html[data-pe] .token-line .token.important { color: var(--pe-tk-keyword) !important; }
+html[data-pe] .token-line .token.string,
+html[data-pe] .token-line .token.char,
+html[data-pe] .token-line .token.attr-value,
+html[data-pe] .token-line .token.regex { color: var(--pe-tk-string) !important; }
+html[data-pe] .token-line .token.number,
+html[data-pe] .token-line .token.boolean,
+html[data-pe] .token-line .token.constant,
+html[data-pe] .token-line .token.symbol { color: var(--pe-tk-number) !important; }
+html[data-pe] .token-line .token.function,
+html[data-pe] .token-line .token.class-name,
+html[data-pe] .token-line .token.builtin,
+html[data-pe] .token-line .token.tag { color: var(--pe-tk-function) !important; }
+html[data-pe] .token-line .token.operator,
+html[data-pe] .token-line .token.punctuation { color: var(--pe-tk-operator) !important; }
+html[data-pe] .token-line .token.attr-name,
+html[data-pe] .token-line .token.property,
+html[data-pe] .token-line .token.variable { color: var(--pe-tk-name) !important; }
+html[data-pe] .token-line .token.inserted { color: var(--pe-good-ink) !important; }
+html[data-pe] .token-line .token.deleted { color: var(--pe-bad-ink) !important; }
+
+/* Ink saver: no tints, grey code, marks that need no fill. */
+html[data-pe][data-pe-ink='gray'] .token-line .token { color: var(--pe-ink) !important; }
+html[data-pe][data-pe-ink='gray'] .token-line .token.comment { color: var(--pe-gray-comment) !important; }
+html[data-pe][data-pe-ink='gray'] .token-line .token.keyword { font-weight: 600 !important; }
+html[data-pe][data-pe-ink='gray'] .token-line .token.string { color: var(--pe-gray-string) !important; }
+html[data-pe][data-pe-ink='gray'] .theme-code-block { --pe-frame-ground: transparent; }
+html[data-pe][data-pe-ink='gray'] .theme-code-block :where(div):not(:not([class*='codeBlockTitle'])),
+html[data-pe][data-pe-ink='gray'] .theme-doc-markdown :not(pre) > code,
+html[data-pe][data-pe-ink='gray'] .theme-admonition { background: none !important; }
+/* Only the marked lines: every line's class holds "-line" (token-line), so the mark's own class names are asked
+   for. A border draws the bar, not a shadow, which Chrome would store in the PDF as a picture per line; its width
+   is whole pixels, as the padding's, for the reason given at the coloured bar. */
+html[data-pe][data-pe-ink='gray'] .theme-code-block .token-line[class*='code-block-'] {
+	background: none !important;
+	box-shadow: none !important;
+	border-left: 3px solid var(--pe-ink) !important;
+	padding-left: calc(var(--pe-edge, 8pt) - 3px + var(--pe-gutter, 0ch) + var(--pe-hang, 2ch)) !important;
+	--pe-line-pad: calc(var(--pe-edge, 8pt) - 3px);
+	font-weight: 600;
+}
+html[data-pe][data-pe-ink='gray'] .theme-code-block .token-line[class*='code-block-'] .token { font-weight: 600 !important; }
+html[data-pe][data-pe-ink='gray'] .theme-code-block .token-line[class*='code-block-']::before { color: var(--pe-ink) !important; }
+html[data-pe][data-pe-ink='gray'] .theme-doc-markdown a,
+html[data-pe][data-pe-ink='gray'] .theme-doc-markdown a > code,
+html[data-pe][data-pe-ink='gray'] .pe-kicker,
+html[data-pe][data-pe-ink='gray'] .theme-doc-markdown h2 > .pe-hnum,
+html[data-pe][data-pe-ink='gray'] .pe-toc .pe-toc-num { color: var(--pe-ink) !important; }
+/* (A link's hair is an underline, not a border, and the edition's own lists and cards get none: the ink
+   saver moves no box, so the sheets counted in colour are its sheets too. measure/settle.js > PAINT_ONLY) */
+html[data-pe][data-pe-ink='gray'] .theme-doc-markdown a:not([class*='pe-']):not(.pe-toc a) { text-decoration: underline 0.5pt var(--pe-hair-2) !important; text-underline-offset: 2.5pt; }
+html[data-pe][data-pe-ink='gray'] .theme-admonition { border-left-color: var(--pe-ink) !important; }
+html[data-pe][data-pe-ink='gray'] .theme-admonition { --pe-adm-label: var(--pe-ink); }
+html[data-pe][data-pe-ink='gray'] .theme-admonition :where(div):not(:not([class*='admonitionHeading'])) { color: var(--pe-ink) !important; }
+
+/* ---------------------------------------------------------------- pseudocode (pseudocode.js) */
+
+/* The algorithm float of a textbook: no tint, rules above and below, book leading, numbers in the colour of a
+   label; a caption is never left alone at the foot of a sheet. */
+html[data-pe] .ps-root {
+	background: none !important;
+	color: var(--pe-ink) !important;
+	margin: 4pt 0 var(--pe-gap) !important;
+	font-size: var(--pe-base) !important;
+}
+html[data-pe] .ps-root .ps-algorithm {
+	margin: 0 !important;
+	border-top: 1pt solid var(--pe-ink) !important;
+	border-bottom: 1pt solid var(--pe-ink) !important;
+}
+html[data-pe] .ps-root .ps-algorithm.with-caption > .ps-line:first-child {
+	border-bottom: 0.5pt solid var(--pe-ink) !important;
+	padding-top: 2.5pt !important;
+	padding-bottom: 2.5pt !important;
+	break-after: avoid;
+}
+html[data-pe] .ps-root .ps-algorithmic { padding: 3pt 0 !important; }
+html[data-pe] .ps-root .ps-line {
+	margin: 0 !important;
+	line-height: var(--pe-leading) !important;
+	color: var(--pe-ink) !important;
+	break-inside: avoid;
+}
+html[data-pe] .ps-root .ps-algorithmic > .ps-line:nth-child(-n + 2):not(:last-child) { break-after: avoid; }
+html[data-pe] .ps-root .ps-linenum { color: var(--pe-ps-num) !important; }
+html[data-pe] .ps-root .ps-comment { color: var(--pe-ps-comment) !important; }

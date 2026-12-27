@@ -1,0 +1,1260 @@
+/**
+ * styles.module.css — the options dialog's own look (Studio.jsx, Panel.jsx, rows.jsx, Diagnostics.jsx): the
+ * dialog as large as the window, its stage for the preview and its panel (a column at the window's right
+ * edge; docked to the foot of the window where the window is narrow), the panel's head, the groups and
+ * their rows, segments, switches, tiles, chips, the section list, the report tool, and the foot with the
+ * count and Print. Ported from the prototype's stylesheet
+ * with the audit's fixes folded into each rule: an opaque panel, no change of case, valid font
+ * declarations, 44 px targets on touch, states that show in forced colours, no motion for a reader who
+ * asks for none, nothing on paper. Every rule is :global(...): this is a CSS module, and the dialog keeps
+ * the prototype's class names (pe-s-*, pe-seg, pe-sw, pe-chip), which the proof reads and which keep the
+ * dialog out of the engine's comparison of the page (a class starting pe- marks a node as the print
+ * feature's own).
+ *
+ * THE SITE'S OWN LOOK, IN THE READER'S OWN COLOUR MODE
+ *   The colours, the type and the corners are the site's: the hub's grey scale (--color-gray-*, custom.scss),
+ *   Infima's primary colour and its shades, --ifm-font-family-base, --ifm-global-radius. Only names that say
+ *   the same in both colour modes are used. While the edition is on, the page's colour mode is the SHEET's
+ *   tone, so Infima's own names for "the background" or "the text" would follow the sheet; the panel
+ *   follows the reader (data-ui on the dialog: dom.js > readerMode) and takes its two sets from the scale.
+ *
+ * NO WIDTH OR HEIGHT QUERY HERE
+ *   While the sheets are shown in the preview, and during every count, the measure answers every width,
+ *   height, screen and print query of every stylesheet for the PAPER (shared/lib/print/measure/paginate.js),
+ *   this stylesheet's included: a block for narrow windows would switch on in a wide one. The layouts hang
+ *   on attributes Studio.jsx writes on the dialog from the real window (dom.js > layoutOf): data-layout
+ *   ('wide' or 'narrow'), data-short, data-touch. The queries that are left (print, forced colours, reduced
+ *   motion) are the ones whose answer may change with the measure, or that it leaves to the browser.
+ *
+ * HOW TO CHANGE IT
+ *   The panel's colours: the --s-* properties on .pe-studio and on .pe-studio[data-ui='dark'] (the
+ *   reader's own colour mode, not the sheet's tone); the contrast each must keep is in the comment beside
+ *   it. The panel's width: .pe-s-shell; its height in a narrow window: .pe-s-panel under
+ *   [data-layout='narrow']. Targets on touch: the [data-touch] block. Where a window counts as narrow:
+ *   dom.js. A rule that must beat another on the same element is given more weight, not a later place:
+ *   the site's minifier may move rules.
+ */
+
+/* ---------------------------------------------------------------- nothing of the dialog on paper */
+@media print {
+	:global(.pe-studio),
+	:global(.pe-studio)::backdrop {
+		display: none !important;
+	}
+}
+
+/* ---------------------------------------------------------------- the dialog, its stage and its panel */
+/* A <dialog> in the top layer, as large as the window, with nothing of its own to look at: the browser's
+   box (margin, padding, border, size limits, background) is put aside, a modal dialog's and a popover's
+   alike (it is shown as a popover while the browser prints: dom.js > printLift). It holds the stage and the
+   panel, which together cover the window: the page behind is inert, but for that time, and is never seen as
+   a page, only as the sheet the preview shows through its pane. No display is set here: while the sheets are
+   shown the preview's stylesheet gives the dialog the browser's own (shared/css/print/_preview.scss), so the
+   layout is the shell's, one element in. */
+:global(.pe-studio) {
+	--s-bg: var(--color-gray-4, #f3f5f7);
+	--s-fg: var(--color-gray-90, #141c22);
+	/* (the second colour of text: 4.5:1 on the panel, on the boxes, on a track and on a chosen tile's tint, R9) */
+	--s-fg-2: var(--ifm-color-gray-700, #606770);
+	--s-line: var(--color-gray-12, #dce2e8);
+	--s-group: var(--color-gray-0, #ffffff);
+	--s-track: var(--color-gray-8, #e7ebef);
+	--s-thumb: #fff;
+	/* (the desk around the sheet, as the preview paints it: _preview.scss > --pe-desk) */
+	--s-desk: var(--color-gray-12, #dce2e8);
+	/* One accent says "chosen" everywhere, the site's primary colour: --s-blue as a line or as text (4.5:1
+	   on the panel, the boxes and the tint), --s-on as a fill under white (3:1), --s-action the main action's
+	   fill (4.5:1 under white); --s-state draws the edge of a control that is off (3:1). */
+	--s-blue: var(--ifm-color-primary-darker, #005c8f);
+	--s-on: var(--ifm-color-primary-dark, #0079bd);
+	--s-tint: #e2f1f9;
+	--s-action: var(--ifm-color-primary-dark, #0079bd);
+	--s-state: var(--ifm-color-gray-700, #606770);
+	/* (the corners: the site's, and twice that for a box, as Infima's cards) */
+	--s-radius: var(--ifm-global-radius, 0.4rem);
+	--s-radius-box: calc(var(--ifm-global-radius, 0.4rem) * 2);
+	position: fixed;
+	z-index: 2147483000;
+	inset: 0;
+	box-sizing: border-box;
+	width: 100%;
+	height: 100%;
+	max-width: none;
+	max-height: none;
+	margin: 0;
+	padding: 0;
+	border: 0;
+	background: transparent;
+	overflow: hidden;
+	color: var(--s-fg);
+	font: 400 13px/1.35 var(--ifm-font-family-base, system-ui, -apple-system, 'Segoe UI', 'Helvetica Neue', Arial, sans-serif);
+	/* (what the page's root passes down while the edition is on is set here once more: the panel looks the same
+	   whatever the edition does to the page, build-rules R1) */
+	color-scheme: light;
+	text-rendering: auto;
+	-webkit-font-smoothing: antialiased;
+	-webkit-print-color-adjust: economy;
+	print-color-adjust: economy;
+}
+:global(.pe-studio[data-ui='dark']) {
+	color-scheme: dark;
+	--s-bg: var(--color-gray-86, #1c262f);
+	--s-fg: var(--color-gray-12, #dce2e8);
+	--s-fg-2: #a7b3bf;
+	--s-line: var(--color-gray-74, #344658);
+	--s-group: var(--color-gray-82, #23303d);
+	--s-track: var(--color-gray-78, #2c3b4b);
+	--s-thumb: #fff;
+	--s-desk: var(--color-gray-90, #141c22);
+	--s-blue: var(--ifm-color-primary-lightest, #77ceff);
+	--s-on: var(--ifm-color-primary, #0b89d0);
+	--s-tint: #183c55;
+	--s-action: var(--ifm-color-primary-dark, #0079bd);
+	--s-state: #8d99a6;
+}
+/* (a dark sheet on a dark desk: the desk is lighter, as the preview's: _preview.scss) */
+:global(.pe-studio[data-ui='dark'][data-tone='dark']) {
+	--s-desk: var(--color-gray-78, #2c3b4b);
+}
+:global(.pe-studio)::backdrop {
+	background: transparent;
+}
+:global(.pe-studio *) {
+	box-sizing: border-box;
+}
+:global(.pe-studio [hidden]) {
+	display: none !important;
+}
+/* The browser's own look of a button or a link is put aside for these, in a rule of its own that weighs less
+   than the rules that draw them (those start with .pe-studio). `all` overrides every other property, and the
+   site's minifier moves a declaration that several rules share into one merged rule, wherever the first of
+   them stood: a rule that said "all: unset" and then drew the control lost what had been moved before it
+   (Print's centred label, the hidden handle). Weight, not place, decides here. */
+:global(.pe-s-close),
+:global(.pe-s-grab),
+:global(.pe-s-tone),
+:global(.pe-s-preset),
+:global(.pe-s-link),
+:global(.pe-s-fold),
+:global(.pe-s-print),
+:global(.pe-diag-fold),
+:global(.pe-diag-button) {
+	all: unset;
+}
+/* The shell: the stage and the panel side by side; the panel is a column of the site's sidebar width or so. */
+:global(.pe-s-shell) {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr) clamp(320px, 30%, 380px);
+	grid-template-rows: minmax(0, 1fr);
+	width: 100%;
+	height: 100%;
+}
+/* The stage: the place of the preview (Preview.jsx), all the room the panel leaves. It paints nothing itself:
+   the preview's pane is a hole the sheet shows through, and the desk around the sheet is the preview's.
+   (Where the preview is put away, in a narrow window, the stage paints the desk: see there.) */
+:global(.pe-s-preview) {
+	position: relative;
+	grid-column: 1;
+	grid-row: 1;
+	min-width: 0;
+	min-height: 0;
+	overflow: hidden;
+}
+/* As the dialog is first drawn the edition is not on yet and the stage holds no preview (Studio.jsx, Open):
+   it paints the desk itself, so the page behind is not seen through it. */
+:global(.pe-s-preview:empty) {
+	background: var(--s-desk);
+}
+/* While a choice is worked in (Studio.jsx marks the dialog data-busy), and while a print waits for a file that is
+   on its way (data-waits): a bar along the top of the stage. Here
+   it is a still line; Studio.jsx moves it from side to side by script (dom.js > runBar), by transform alone,
+   which the browser animates off the page's thread, so it keeps moving while the engine holds the page. A
+   reader who asks for no motion keeps the still line. This sheet names no animation and declares no keyframes:
+   a site's build gives each stylesheet's keyframes short names of its own (a, b, ...), and this sheet is loaded
+   after the site's own, whose `a` it would replace for the rest of the page view. */
+:global(.pe-studio[data-busy] .pe-s-preview)::before,
+:global(.pe-studio[data-waits] .pe-s-preview)::before {
+	content: '';
+	position: absolute;
+	z-index: 4;
+	top: 0;
+	left: 0;
+	width: 100%;
+	height: 3px;
+	background: linear-gradient(90deg, transparent 0%, var(--s-on) 35%, var(--s-on) 65%, transparent 100%);
+	opacity: 0.7;
+	pointer-events: none;
+}
+/* (pointing at a part, for the report tool: the pane says so) */
+:global(.pe-studio[data-pointing] .pe-preview-pane) {
+	cursor: crosshair;
+}
+/* The panel: opaque, with a line toward the stage; its head and foot stay, its choices scroll between them. */
+:global(.pe-s-panel) {
+	grid-column: 2;
+	grid-row: 1;
+	display: flex;
+	flex-direction: column;
+	min-width: 0;
+	min-height: 0;
+	background: var(--s-bg);
+	border-left: 1px solid var(--s-line);
+	overflow: hidden;
+}
+
+/* One left edge for every word of the panel (27px: where a row's text starts) and one for every box (14px). */
+:global(.pe-s-head) {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	padding: 14px 14px 10px 27px;
+}
+:global(.pe-s-head h2) {
+	margin: 0;
+	font: 600 17px/1.2 var(--ifm-heading-font-family, var(--ifm-font-family-base, system-ui, sans-serif));
+	color: var(--s-fg);
+}
+/* The heading takes the focus when the dialog opens, so a screen reader starts at the top; Tab never reaches
+   it (tabindex -1), so it shows no ring: a ring there would say "this is a control". */
+:global(.pe-s-head h2:focus) {
+	outline: none;
+}
+:global(.pe-studio .pe-s-close) {
+	width: 26px;
+	height: 26px;
+	border-radius: 50%;
+	display: grid;
+	place-items: center;
+	background: var(--s-track);
+	color: var(--s-fg-2);
+	cursor: pointer;
+}
+:global(.pe-studio .pe-s-close:hover) {
+	color: var(--s-fg);
+}
+:global(.pe-s-close svg) {
+	width: 10px;
+	height: 10px;
+	stroke: currentColor;
+	stroke-width: 1.8;
+	fill: none;
+}
+/* The focus ring: a line around the control, apart from it. "Chosen" is a tint with a ring inside the
+   control, so focus and choice never look alike (build-rules R13). */
+:global(.pe-s-close:focus-visible),
+:global(.pe-s-print:focus-visible),
+:global(.pe-s-preset:focus-visible),
+:global(.pe-s-tone:focus-visible),
+:global(.pe-s-link:focus-visible),
+:global(.pe-s-grab:focus-visible),
+:global(.pe-s-fold:focus-visible),
+:global(.pe-diag-fold:focus-visible),
+:global(.pe-diag-button:focus-visible),
+:global(.pe-diag-tool input:focus-visible),
+:global(.pe-seg label:has(input:focus-visible)),
+:global(.pe-sw input:focus-visible + i),
+:global(.pe-s-sections input:focus-visible),
+:global(.pe-chip input:focus-visible) {
+	outline: 2px solid var(--s-blue);
+	outline-offset: 2px;
+}
+/* The handle that changes the height of the sheet docked to the foot: on a phone only (below). */
+:global(.pe-studio .pe-s-grab) {
+	display: none;
+}
+
+/* The place of the report tool (Diagnostics.jsx), when it is asked for: under the choices, above the foot,
+   with a line between. The choices keep their place and scroll above it; its heading folds it away. */
+:global(.pe-s-diag:empty) {
+	display: none;
+}
+:global(.pe-s-diag) {
+	flex: none;
+	max-height: 46%;
+	overflow-y: auto;
+	padding: 4px 14px 6px;
+	border-top: 1px solid var(--s-line);
+	scrollbar-width: thin;
+	overscroll-behavior: contain;
+}
+:global(.pe-diag h3) {
+	margin: 0;
+	font: inherit;
+}
+:global(.pe-studio .pe-diag-fold) {
+	box-sizing: border-box;
+	display: flex;
+	align-items: center;
+	gap: 6px;
+	width: 100%;
+	min-height: 32px;
+	padding: 0 13px;
+	font-weight: 600;
+	font-size: 12px;
+	line-height: 1.2;
+	color: var(--s-fg-2);
+	cursor: pointer;
+}
+:global(.pe-studio .pe-diag-fold svg) {
+	width: 10px;
+	height: 10px;
+	stroke: currentColor;
+	stroke-width: 1.6;
+	fill: none;
+	transition: transform 160ms ease;
+}
+:global(.pe-studio .pe-diag-fold[aria-expanded='true'] svg) {
+	transform: rotate(90deg);
+}
+:global(.pe-diag-tool) {
+	display: grid;
+	gap: 8px;
+	padding: 2px 13px 8px;
+}
+:global(.pe-diag-tool p) {
+	margin: 0;
+	font-size: 12px;
+	line-height: 1.35;
+	color: var(--s-fg-2);
+}
+:global(.pe-diag-tool p:empty) {
+	display: none;
+}
+:global(.pe-diag-tool .pe-diag-part),
+:global(.pe-diag-tool .pe-diag-said) {
+	color: var(--s-fg);
+}
+:global(.pe-diag-parts),
+:global(.pe-diag-send) {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 6px;
+}
+:global(.pe-diag-tool label) {
+	margin: 2px 0 -4px;
+	font-size: 12px;
+	font-weight: 600;
+	color: var(--s-fg);
+}
+:global(.pe-diag-tool input[type='text']) {
+	width: 100%;
+	min-height: 32px;
+	margin: 0;
+	padding: 4px 9px;
+	border: 1px solid var(--s-state);
+	border-radius: var(--s-radius);
+	background: var(--s-group);
+	color: var(--s-fg);
+	font: inherit;
+}
+/* A button of the tool: a box with the edge of a control; pressed (pointing, a part flagged) it wears the
+   accent's tint and an inner ring, as a chosen segment does; the one that saves the report is filled. */
+:global(.pe-studio .pe-diag-button) {
+	box-sizing: border-box;
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	min-height: 30px;
+	padding: 4px 10px;
+	border-radius: var(--s-radius);
+	background: var(--s-group);
+	box-shadow: inset 0 0 0 1px var(--s-state);
+	color: var(--s-fg);
+	font-size: 12px;
+	font-weight: 500;
+	line-height: 1.2;
+	text-align: center;
+	cursor: pointer;
+}
+:global(.pe-studio .pe-diag-button:hover) {
+	background: var(--s-track);
+}
+:global(.pe-studio .pe-diag-button[aria-pressed='true']) {
+	background: var(--s-tint);
+	box-shadow: inset 0 0 0 1.5px var(--s-blue);
+	font-weight: 600;
+}
+:global(.pe-studio .pe-diag-button[disabled]) {
+	opacity: 0.5;
+	cursor: default;
+}
+:global(.pe-studio .pe-diag-button.pe-diag-main) {
+	background: var(--s-action);
+	box-shadow: none;
+	color: #fff;
+	font-weight: 600;
+}
+:global(.pe-studio .pe-diag-button.pe-diag-main:hover) {
+	filter: brightness(1.06);
+}
+
+/* ---------------------------------------------------------------- the choices */
+:global(.pe-s-body) {
+	flex: 1;
+	min-height: 0;
+	overflow-y: auto;
+	padding: 2px 14px 16px;
+	scrollbar-width: thin;
+	overscroll-behavior: contain;
+}
+/* A scrolling part fades toward an edge beyond which more lies (dom.js > edges): no row is cut through its
+   text by a hard line, and the fade is gone when the end is reached. */
+:global(.pe-s-body[data-more]) {
+	-webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 36px), transparent);
+	mask-image: linear-gradient(to bottom, #000 calc(100% - 36px), transparent);
+}
+:global(.pe-s-body[data-above]) {
+	-webkit-mask-image: linear-gradient(to top, #000 calc(100% - 20px), transparent);
+	mask-image: linear-gradient(to top, #000 calc(100% - 20px), transparent);
+}
+:global(.pe-s-body[data-above][data-more]) {
+	-webkit-mask-image: linear-gradient(to bottom, transparent, #000 20px, #000 calc(100% - 36px), transparent);
+	mask-image: linear-gradient(to bottom, transparent, #000 20px, #000 calc(100% - 36px), transparent);
+}
+/* A group's label: in the case the site's words are written in (no change of case: build-rules R21). */
+:global(.pe-s-label) {
+	margin: 18px 13px 7px;
+	font-weight: 600;
+	font-size: 12px;
+	line-height: 1.2;
+	color: var(--s-fg-2);
+}
+:global(.pe-s-body > .pe-s-label:first-child) {
+	margin-top: 6px;
+}
+/* A group's label with something at its right end: "Custom" and "Reset" beside the starting points, "All"
+   and "None" beside the sections. */
+:global(.pe-s-label-row) {
+	display: flex;
+	align-items: baseline;
+	justify-content: space-between;
+	gap: 12px;
+}
+:global(.pe-s-aside) {
+	display: inline-flex;
+	align-items: baseline;
+	gap: 14px;
+	font-weight: 500;
+}
+:global(.pe-s-label [data-count]) {
+	font-weight: 500;
+	font-variant-numeric: tabular-nums;
+}
+
+/* The tone: two tiles, each with a little sheet. */
+:global(.pe-s-tones) {
+	display: grid;
+	grid-template-columns: 1fr 1fr;
+	gap: 8px;
+}
+:global(.pe-studio .pe-s-tone) {
+	cursor: pointer;
+	display: flex;
+	align-items: center;
+	gap: 10px;
+	padding: 9px 12px;
+	border-radius: var(--s-radius-box);
+	background: var(--s-group);
+	border: 1px solid var(--s-line);
+}
+:global(.pe-s-tone span) {
+	display: grid;
+	gap: 1px;
+}
+:global(.pe-s-tone b) {
+	font-weight: 600;
+	font-size: 12.5px;
+	line-height: 1.2;
+	color: var(--s-fg);
+}
+:global(.pe-s-tone small) {
+	font-size: 12px;
+	line-height: 1.25;
+	color: var(--s-fg-2);
+}
+:global(.pe-s-tone-sheet) {
+	flex: none;
+	width: 30px;
+	height: 38px;
+	border-radius: 3px;
+	padding: 6px 5px;
+	display: grid;
+	gap: 3px;
+	align-content: start;
+	background: #fff;
+	border: 1px solid rgba(0, 0, 0, 0.14);
+}
+:global(.pe-s-tone-sheet u) {
+	display: block;
+	height: 2.5px;
+	border-radius: 2px;
+	background: #b4b8c0;
+	text-decoration: none;
+}
+:global(.pe-s-tone-sheet u:first-child) {
+	width: 60%;
+	height: 3.5px;
+	background: #1d1d1f;
+}
+:global(.pe-s-tone-sheet u:last-child) {
+	width: 75%;
+}
+:global(.pe-s-tone-sheet[data-t='dark']) {
+	background: #141c22;
+	border-color: rgba(255, 255, 255, 0.22);
+}
+:global(.pe-s-tone-sheet[data-t='dark'] u) {
+	background: #5a6675;
+}
+:global(.pe-s-tone-sheet[data-t='dark'] u:first-child) {
+	background: #e8ebf0;
+}
+
+/* The starting points: tiles with a little sheet each. */
+:global(.pe-s-presets) {
+	display: grid;
+	grid-template-columns: 1fr 1fr;
+	grid-auto-rows: 1fr;
+	gap: 8px;
+}
+:global(.pe-studio .pe-s-preset) {
+	cursor: pointer;
+	padding: 12px 12px 10px;
+	border-radius: var(--s-radius-box);
+	background: var(--s-group);
+	border: 1px solid var(--s-line);
+	display: grid;
+	align-content: start;
+	gap: 7px;
+}
+:global(.pe-s-preset > span:last-child) {
+	display: grid;
+	gap: 2px;
+}
+:global(.pe-s-preset b) {
+	font-weight: 600;
+	font-size: 12.5px;
+	line-height: 1.2;
+	color: var(--s-fg);
+}
+:global(.pe-s-preset > span:last-child > span) {
+	font-size: 12px;
+	line-height: 1.25;
+	color: var(--s-fg-2);
+}
+/* Chosen: the accent's tint with a ring of the accent (a ring inside the tile, so it never looks like the focus). */
+:global(.pe-studio .pe-s-tone[aria-checked='true']),
+:global(.pe-studio .pe-s-preset[aria-pressed='true']) {
+	background: var(--s-tint);
+	border-color: var(--s-blue);
+	box-shadow: 0 0 0 1px var(--s-blue) inset;
+}
+:global(.pe-s-thumb) {
+	display: grid;
+	height: 44px;
+	border-radius: 5px;
+	background: #fff;
+	border: 1px solid rgba(0, 0, 0, 0.1);
+	padding: 6px 7px;
+	gap: 3px;
+	align-content: start;
+	overflow: hidden;
+}
+:global(.pe-s-thumb[data-thumb='compact']) {
+	gap: 2px;
+}
+:global(.pe-s-thumb i) {
+	display: block;
+	height: 3px;
+	border-radius: 2px;
+	background: #c9ccd3;
+}
+:global(.pe-s-thumb i.t) {
+	width: 46%;
+	height: 5px;
+	background: #1d1d1f;
+}
+:global(.pe-s-thumb i.c) {
+	background: #e7e9ee;
+	height: 9px;
+	border: 1px solid #d3d6dd;
+}
+:global(.pe-s-thumb i.d) {
+	width: 70%;
+	background: #9aa0ab;
+}
+:global(.pe-s-thumb i.g) {
+	background: #8a8d93;
+}
+:global(.pe-s-thumb i.b) {
+	height: 4.5px;
+	background: #b4b8c0;
+}
+:global(.pe-s-thumb[data-thumb='compact'] i.b) {
+	height: 3px;
+}
+/* The little sheets of the starting points follow the tone that is chosen. */
+:global(.pe-studio[data-tone='dark'] .pe-s-thumb) {
+	background: #141c22;
+	border-color: rgba(255, 255, 255, 0.18);
+}
+:global(.pe-studio[data-tone='dark'] .pe-s-thumb i) {
+	background: #4d5968;
+}
+:global(.pe-studio[data-tone='dark'] .pe-s-thumb i.t) {
+	background: #e8ebf0;
+}
+:global(.pe-studio[data-tone='dark'] .pe-s-thumb i.c) {
+	background: #1c2831;
+	border-color: #33404d;
+}
+:global(.pe-studio[data-tone='dark'] .pe-s-thumb i.d) {
+	background: #7a8696;
+}
+:global(.pe-studio[data-tone='dark'] .pe-s-thumb i.g) {
+	background: #8b95a3;
+}
+:global(.pe-studio[data-tone='dark'] .pe-s-thumb i.b) {
+	background: #5a6675;
+}
+
+/* A group of rows, and a row: the label at the left, its control at the right. */
+:global(.pe-s-group) {
+	background: var(--s-group);
+	border: 1px solid var(--s-line);
+	border-radius: var(--s-radius-box);
+	overflow: hidden;
+}
+:global(.pe-s-row) {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 10px;
+	min-height: 42px;
+	margin: 0;
+	padding: 7px 12px;
+	font: inherit;
+	color: var(--s-fg);
+}
+/* A switch's row is its label: the whole row is the target. */
+:global(label.pe-s-row) {
+	cursor: pointer;
+}
+:global(.pe-s-row + .pe-s-row),
+:global(.pe-s-row + .pe-s-chips) {
+	border-top: 1px solid var(--s-line);
+}
+/* (the row's label, its first child: a switch is a span too, and must keep its own width) */
+:global(.pe-s-row > span:first-child) {
+	flex: 1;
+	min-width: 0;
+	color: var(--s-fg);
+}
+:global(.pe-s-row > span:first-child small) {
+	display: block;
+	font-size: 12px;
+	line-height: 1.3;
+	color: var(--s-fg-2);
+	margin-top: 2px;
+}
+/* A row that belongs to the one above it (the depth of the contents under the contents, the note on the
+   original file under the embedded PDF): no line between the two. */
+:global(.pe-s-group .pe-s-row + .pe-s-sub),
+:global(.pe-s-group .pe-s-row + .pe-s-original) {
+	border-top: 0;
+	min-height: 0;
+	padding-top: 1px;
+	padding-bottom: 10px;
+}
+:global(.pe-s-original small) {
+	margin-top: 0;
+}
+:global(.pe-s-original b) {
+	font-weight: 600;
+	color: var(--s-fg);
+}
+:global(.pe-s-original .pe-s-link) {
+	display: inline-flex;
+	align-items: center;
+	gap: 4px;
+	width: fit-content;
+	margin-top: 4px;
+}
+:global(.pe-s-original .pe-s-link svg) {
+	width: 9px;
+	height: 9px;
+	stroke: currentColor;
+	stroke-width: 1.4;
+	fill: none;
+}
+/* A control too wide to sit beside its label sits under it, at the row's full width (dom.js > stackedRows). */
+:global(.pe-s-group .pe-s-row.pe-s-stack) {
+	flex-direction: column;
+	align-items: stretch;
+	gap: 7px;
+	padding-top: 10px;
+	padding-bottom: 10px;
+}
+:global(.pe-s-stack .pe-seg) {
+	display: flex;
+}
+:global(.pe-s-stack .pe-seg label) {
+	flex: 1;
+}
+
+/* A choice among a few: segments on a track; the chosen one wears the accent's tint and an inner ring. */
+:global(.pe-seg) {
+	display: inline-flex;
+	padding: 2px;
+	border-radius: calc(var(--s-radius) + 2px);
+	background: var(--s-track);
+	flex: none;
+}
+:global(.pe-seg label) {
+	position: relative;
+	cursor: pointer;
+	border-radius: var(--s-radius);
+}
+:global(.pe-seg input) {
+	position: absolute;
+	opacity: 0;
+	pointer-events: none;
+	margin: 0;
+}
+:global(.pe-seg span) {
+	display: block;
+	padding: 4px 9px;
+	border-radius: var(--s-radius);
+	font-size: 12px;
+	font-weight: 500;
+	color: var(--s-fg);
+	white-space: nowrap;
+	text-align: center;
+}
+/* (the label once more, unseen and unspoken, in the weight of the chosen segment: a segment is as wide as its
+   bolder self, so choosing never moves the row) */
+:global(.pe-seg span)::after {
+	content: attr(data-t);
+	display: block;
+	height: 0;
+	overflow: hidden;
+	visibility: hidden;
+	font-weight: 600;
+}
+:global(.pe-seg input:checked + span) {
+	background: var(--s-tint);
+	box-shadow: inset 0 0 0 1.5px var(--s-blue);
+	font-weight: 600;
+}
+
+/* On or off: a switch; on, it is filled with the accent. */
+:global(.pe-sw) {
+	position: relative;
+	flex: none;
+	width: 38px;
+	height: 23px;
+	cursor: pointer;
+}
+:global(.pe-sw input) {
+	position: absolute;
+	opacity: 0;
+	inset: 0;
+	width: 100%;
+	height: 100%;
+	margin: 0;
+	cursor: pointer;
+}
+:global(.pe-sw i) {
+	position: absolute;
+	inset: 0;
+	border-radius: 99px;
+	background: var(--s-track);
+	box-shadow: inset 0 0 0 1px var(--s-state);
+	transition: background 160ms ease;
+	pointer-events: none;
+}
+:global(.pe-sw i)::after {
+	content: '';
+	position: absolute;
+	top: 2px;
+	left: 2px;
+	width: 19px;
+	height: 19px;
+	border-radius: 50%;
+	background: #fff;
+	box-shadow: 0 1px 3px rgba(0, 0, 0, 0.3);
+	transition: transform 160ms ease;
+}
+:global(.pe-sw input:checked + i) {
+	background: var(--s-on);
+	box-shadow: none;
+}
+:global(.pe-sw input:checked + i)::after {
+	transform: translateX(15px);
+}
+
+/* A link-like button: Custom's neighbour Reset, All and None, the original file. */
+:global(.pe-studio .pe-s-link) {
+	cursor: pointer;
+	color: var(--s-blue);
+	font-size: 12px;
+	font-weight: 500;
+}
+:global(.pe-s-link:hover) {
+	text-decoration: underline;
+}
+
+/* The tab chooser: every tab name of the page is a tick box in a pill, ticked while its panels print. */
+:global(.pe-s-chips) {
+	padding: 9px 12px 12px;
+}
+:global(.pe-s-chips small) {
+	display: block;
+	margin-bottom: 8px;
+	font-size: 12px;
+	color: var(--s-fg-2);
+}
+:global(.pe-s-chips > div) {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 6px;
+}
+:global(.pe-chip) {
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+	margin: 0;
+	padding: 4px 10px 4px 5px;
+	border-radius: 99px;
+	box-shadow: inset 0 0 0 1px var(--s-line);
+	cursor: pointer;
+}
+:global(.pe-chip:has(input:checked)) {
+	background: var(--s-tint);
+	box-shadow: none;
+}
+:global(.pe-chip span) {
+	display: inline-flex;
+	align-items: baseline;
+	gap: 6px;
+	font-size: 12px;
+	font-weight: 500;
+	color: var(--s-fg-2);
+}
+:global(.pe-chip input:checked + span) {
+	color: var(--s-fg);
+}
+:global(.pe-chip em) {
+	font-style: normal;
+	font-weight: 400;
+	font-variant-numeric: tabular-nums;
+	color: var(--s-fg-2);
+}
+/* The tick box of the panel (a section, a tab name): the accent filled, with a white tick, when ticked. */
+:global(.pe-s-sections input),
+:global(.pe-chip input) {
+	-webkit-appearance: none;
+	appearance: none;
+	flex: none;
+	width: 16px;
+	height: 16px;
+	margin: 0;
+	border-radius: 4.5px;
+	box-shadow: inset 0 0 0 1.5px var(--s-state);
+	background: transparent center / 12px 12px no-repeat;
+	cursor: pointer;
+}
+:global(.pe-s-chips .pe-chip input) {
+	border-radius: 50%;
+}
+:global(.pe-s-sections input:checked),
+:global(.pe-chip input:checked) {
+	box-shadow: none;
+	background-color: var(--s-on);
+	background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M2.7 6.3l2.2 2.3 4.4-5' fill='none' stroke='%23fff' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+}
+
+/* The section list: its heading folds a long list (rows.jsx > Checklist); the list scrolls with the panel,
+   never inside it (build-rules R16). */
+:global(.pe-studio .pe-s-fold) {
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+	cursor: pointer;
+}
+:global(.pe-s-fold svg) {
+	width: 10px;
+	height: 10px;
+	stroke: currentColor;
+	stroke-width: 1.6;
+	fill: none;
+	transition: transform 160ms ease;
+}
+:global(.pe-s-fold[aria-expanded='true'] svg) {
+	transform: rotate(90deg);
+}
+:global(.pe-s-hint) {
+	display: block;
+	padding: 9px 12px 2px;
+	font-size: 12px;
+	line-height: 1.3;
+	color: var(--s-fg-2);
+}
+:global(.pe-s-sections) {
+	padding: 4px 6px 8px;
+}
+:global(.pe-s-sections label) {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	margin: 0;
+	padding: 5px 6px;
+	border-radius: 6px;
+	font-size: 13px;
+	cursor: pointer;
+	color: var(--s-fg);
+}
+:global(.pe-s-sections label:hover) {
+	background: var(--s-track);
+}
+:global(.pe-s-sections label b) {
+	font-weight: 500;
+	color: var(--s-fg-2);
+	font-variant-numeric: tabular-nums;
+	min-width: 1.4em;
+}
+
+/* ---------------------------------------------------------------- the foot */
+/* The count, with the choice in one line under it, and the paper beside it; then the one main action. (No
+   line above it: the choices fade out over it while more of them lie below.) */
+:global(.pe-s-foot) {
+	padding: 10px 14px 14px;
+	display: grid;
+	gap: 10px;
+}
+:global(.pe-s-est) {
+	display: flex;
+	justify-content: space-between;
+	align-items: center;
+	gap: 12px;
+	padding: 0 12px 0 13px;
+	color: var(--s-fg);
+}
+:global(.pe-s-count) {
+	display: grid;
+	gap: 2px;
+	min-width: 0;
+	font-size: 13px;
+	line-height: 1.25;
+}
+:global(.pe-s-count small) {
+	font-size: 12px;
+	color: var(--s-fg-2);
+	white-space: nowrap;
+	overflow: hidden;
+	text-overflow: ellipsis;
+}
+:global(.pe-s-est b) {
+	font-weight: 600;
+	font-size: 15px;
+	line-height: 1.25;
+	color: var(--s-fg);
+	font-variant-numeric: tabular-nums;
+}
+/* The last count while the next one is on its way: it stands, quieter. */
+:global(.pe-s-est[data-pending] [role='status']) {
+	color: var(--s-fg-2);
+}
+:global(.pe-s-est[data-pending] b) {
+	color: var(--s-fg-2);
+}
+:global(.pe-s-approx) {
+	margin: 0;
+	padding: 0 12px 0 13px;
+	font-size: 12px;
+	line-height: 1.3;
+	color: var(--s-fg-2);
+}
+:global(.pe-studio .pe-s-print) {
+	cursor: pointer;
+	text-align: center;
+	padding: 12px 16px;
+	border-radius: var(--s-radius-box);
+	background: var(--s-action);
+	color: #fff;
+	font-weight: 600;
+	font-size: 14px;
+	line-height: 1;
+}
+:global(.pe-s-print:hover) {
+	filter: brightness(1.06);
+}
+:global(.pe-s-print:active) {
+	filter: brightness(0.94);
+}
+:global(.pe-s-note) {
+	margin: 0;
+	padding: 0 4px;
+	font-size: 12px;
+	line-height: 1.35;
+	color: var(--s-fg-2);
+	text-align: center;
+}
+/* The page's ready-made PDF (ReadyPdf.jsx), where the site makes them and lists the page: the link, and its
+   sheets and size beside it, on one line under Print's note. */
+:global(.pe-s-pdf) {
+	display: flex;
+	flex-wrap: wrap;
+	justify-content: center;
+	align-items: center;
+	gap: 2px 8px;
+	margin: 0;
+	padding: 0 4px;
+	font-size: 12px;
+	line-height: 1.35;
+	color: var(--s-fg-2);
+}
+
+/* ---------------------------------------------------------------- a narrow window (a phone) */
+/* The stage above, the panel docked to the foot of the window, edge to edge: about half the window high,
+   so the sheet above it is whole and the first rows of choices are in view, or nearly all of the window
+   when its handle is pulled up. The starting points are plain tiles there: no little sheets to scroll past. */
+:global(.pe-studio[data-layout='narrow'] .pe-s-shell) {
+	grid-template-columns: minmax(0, 1fr);
+	grid-template-rows: minmax(0, 1fr) auto;
+}
+:global(.pe-studio[data-layout='narrow'] .pe-s-panel) {
+	grid-column: 1;
+	grid-row: 2;
+	height: 50vh;
+	height: 50dvh;
+	border-left: 0;
+	border-top: 1px solid var(--s-line);
+	transition: height 220ms ease;
+}
+:global(.pe-studio[data-layout='narrow'][data-tall] .pe-s-panel) {
+	height: calc(100vh - 12px);
+	height: calc(100dvh - 12px - env(safe-area-inset-top, 0px));
+}
+/* (the sheet may be as low as the room left: the pager fits it; pulled tall, the preview's controls are out
+   of sight and out of the Tab order, and the strip left above the panel is plain desk: the stage paints it
+   there, since the pane is a hole and the page behind it is not a thing to look at) */
+:global(.pe-studio[data-layout='narrow'] .pe-preview-pane) {
+	min-height: 0;
+}
+:global(.pe-studio[data-layout='narrow'][data-tall] .pe-s-preview),
+:global(.pe-studio[data-layout='narrow'][data-short] .pe-s-preview) {
+	background: var(--s-desk);
+}
+:global(.pe-studio[data-layout='narrow'][data-tall] .pe-s-preview > *),
+:global(.pe-studio[data-layout='narrow'][data-short] .pe-s-preview > *) {
+	visibility: hidden;
+}
+:global(.pe-studio[data-layout='narrow'] .pe-s-head) {
+	position: relative;
+	padding-top: 18px;
+	padding-left: calc(27px + env(safe-area-inset-left, 0px));
+	padding-right: calc(14px + env(safe-area-inset-right, 0px));
+}
+:global(.pe-studio[data-layout='narrow'] .pe-s-grab) {
+	display: block;
+	position: absolute;
+	top: 0;
+	left: 50%;
+	width: 96px;
+	height: 44px;
+	margin-left: -48px;
+	cursor: grab;
+	touch-action: none;
+}
+/* (the bar in the colour of a control's edge: 3:1 against the panel, build-rules R9) */
+:global(.pe-studio[data-layout='narrow'] .pe-s-grab)::before {
+	content: '';
+	position: absolute;
+	top: 6px;
+	left: 50%;
+	width: 36px;
+	height: 5px;
+	margin-left: -18px;
+	border-radius: 99px;
+	background: var(--s-state);
+}
+:global(.pe-studio[data-layout='narrow'] .pe-s-body) {
+	padding-left: calc(14px + env(safe-area-inset-left, 0px));
+	padding-right: calc(14px + env(safe-area-inset-right, 0px));
+}
+:global(.pe-studio[data-layout='narrow'] .pe-s-diag) {
+	padding-left: calc(14px + env(safe-area-inset-left, 0px));
+	padding-right: calc(14px + env(safe-area-inset-right, 0px));
+}
+:global(.pe-studio[data-layout='narrow'] .pe-s-foot) {
+	padding: 8px calc(14px + env(safe-area-inset-right, 0px)) calc(12px + env(safe-area-inset-bottom, 0px)) calc(14px + env(safe-area-inset-left, 0px));
+	gap: 8px;
+}
+:global(.pe-studio[data-layout='narrow'] .pe-s-thumb) {
+	display: none;
+}
+/* (tiles and headings a little tighter: on every page the first row of choices is whole and clear of the fade) */
+:global(.pe-studio[data-layout='narrow'] .pe-s-tone) {
+	padding: 6px 12px;
+}
+:global(.pe-studio[data-layout='narrow'] .pe-s-preset) {
+	padding: 7px 12px;
+	gap: 2px;
+}
+:global(.pe-studio[data-layout='narrow'] .pe-s-label) {
+	margin-top: 12px;
+	margin-bottom: 6px;
+}
+:global(.pe-studio[data-layout='narrow'] .pe-s-body[data-more]) {
+	-webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 20px), transparent);
+	mask-image: linear-gradient(to bottom, #000 calc(100% - 20px), transparent);
+}
+:global(.pe-studio[data-layout='narrow'] .pe-s-body[data-above][data-more]) {
+	-webkit-mask-image: linear-gradient(to bottom, transparent, #000 20px, #000 calc(100% - 20px), transparent);
+	mask-image: linear-gradient(to bottom, transparent, #000 20px, #000 calc(100% - 20px), transparent);
+}
+
+/* A narrow window that is short too (too small for a sheet above the panel or beside it): the panel takes
+   the whole height, and has no handle. (The attributes give these the weight to beat the narrow window's
+   rules above.) */
+:global(.pe-studio[data-layout='narrow'][data-short] .pe-s-panel),
+:global(.pe-studio[data-layout='narrow'][data-short][data-tall] .pe-s-panel) {
+	height: calc(100vh - 8px);
+	height: calc(100dvh - 8px);
+}
+:global(.pe-studio[data-layout='narrow'][data-short] .pe-s-head .pe-s-grab) {
+	display: none;
+}
+
+/* ---------------------------------------------------------------- touch: targets of 44 px (build-rules R11) */
+/* (a 30px disc in a 44px target, the disc's right edge on the edge of the boxes below) */
+:global(.pe-studio[data-touch] .pe-s-close) {
+	width: 44px;
+	height: 44px;
+	margin: -9px -7px -9px 0;
+	background: radial-gradient(circle, var(--s-track) 0 15px, transparent 15.5px);
+}
+/* (a segment is a 44px target: its label centred in it) */
+:global(.pe-studio[data-touch] .pe-seg span) {
+	box-sizing: border-box;
+	display: flex;
+	flex-direction: column;
+	justify-content: center;
+	min-width: 44px;
+	min-height: 44px;
+	padding: 13px 12px;
+}
+:global(.pe-studio[data-touch] .pe-s-row) {
+	min-height: 48px;
+}
+:global(.pe-studio[data-touch] .pe-sw) {
+	width: 51px;
+	height: 31px;
+}
+:global(.pe-studio[data-touch] .pe-sw i)::after {
+	width: 27px;
+	height: 27px;
+}
+:global(.pe-studio[data-touch] .pe-sw input:checked + i)::after {
+	transform: translateX(20px);
+}
+:global(.pe-studio[data-touch] .pe-s-link),
+:global(.pe-studio[data-touch] .pe-s-fold) {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	min-width: 44px;
+	min-height: 44px;
+}
+:global(.pe-studio[data-touch] .pe-s-sections label) {
+	min-height: 44px;
+}
+:global(.pe-studio[data-touch] .pe-chip) {
+	min-height: 44px;
+	padding: 0 14px 0 10px;
+}
+:global(.pe-studio[data-touch] .pe-s-original .pe-s-link) {
+	justify-content: flex-start;
+}
+:global(.pe-studio[data-touch] .pe-s-print) {
+	padding: 15px 16px;
+}
+:global(.pe-studio[data-touch] .pe-diag-fold),
+:global(.pe-studio[data-touch] .pe-diag-button),
+:global(.pe-studio[data-touch] .pe-diag-tool input[type='text']) {
+	min-height: 44px;
+}
+
+/* ---------------------------------------------------------------- forced colours: borders and system colours carry every state */
+@media (forced-colors: active) {
+	:global(.pe-s-panel) {
+		border-color: CanvasText;
+	}
+	:global(.pe-studio[data-ui] .pe-diag-button) {
+		border: 1px solid ButtonText;
+		box-shadow: none;
+	}
+	:global(.pe-studio[data-ui] .pe-diag-button[aria-pressed='true']) {
+		border: 3px solid Highlight;
+	}
+	:global(.pe-studio .pe-sw i) {
+		border: 1px solid ButtonText;
+		background: Canvas;
+		forced-color-adjust: none;
+	}
+	:global(.pe-studio .pe-sw i)::after {
+		background: ButtonText;
+		box-shadow: none;
+		forced-color-adjust: none;
+	}
+	:global(.pe-studio .pe-sw input:checked + i) {
+		background: Highlight;
+		border-color: Highlight;
+	}
+	:global(.pe-studio .pe-sw input:checked + i)::after {
+		background: HighlightText;
+	}
+	:global(.pe-studio .pe-seg) {
+		border: 1px solid ButtonText;
+	}
+	:global(.pe-studio .pe-seg input:checked + span) {
+		outline: 2px solid Highlight;
+		outline-offset: -2px;
+	}
+	/* (data-ui is always on the dialog: it gives these the weight to beat the chosen tile's own rule) */
+	:global(.pe-studio[data-ui] .pe-s-tone[aria-checked='true']),
+	:global(.pe-studio[data-ui] .pe-s-preset[aria-pressed='true']) {
+		border: 3px solid Highlight;
+	}
+	:global(.pe-studio .pe-s-tone-sheet),
+	:global(.pe-studio .pe-s-thumb) {
+		forced-color-adjust: none;
+	}
+	:global(.pe-studio[data-ui] .pe-s-print) {
+		border: 2px solid ButtonText;
+	}
+	:global(.pe-studio .pe-s-sections input),
+	:global(.pe-studio .pe-chip input) {
+		-webkit-appearance: auto;
+		appearance: auto;
+		box-shadow: none;
+		background: none;
+	}
+	:global(.pe-studio .pe-chip) {
+		border: 1px solid ButtonText;
+	}
+	:global(.pe-studio .pe-s-grab)::before {
+		background: ButtonText;
+	}
+}
+
+/* ---------------------------------------------------------------- no motion for a reader who asks for none */
+@media (prefers-reduced-motion: reduce) {
+	:global(.pe-studio),
+	:global(.pe-studio *),
+	:global(.pe-studio *)::before,
+	:global(.pe-studio *)::after {
+		transition: none !important;
+	}
+}

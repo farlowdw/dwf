@@ -1,0 +1,4 @@
+{
+	"//": "Marks the .js files of the print engine as ES modules, so that `node --test` and the plugin's build-time checks load them without guessing (webpack reads ES modules either way). To change it: keep the type while the files use import and export.",
+	"type": "module"
+}

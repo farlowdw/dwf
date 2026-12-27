@@ -1,0 +1,162 @@
+/* print/_paper-forms.scss — what paper cannot hold, each given a paper form by the engine of the same three
+   parts (what can be shown, one line that says what is missing, the way back: an address and a QR code to that
+   spot on the live page): an animation (its frames, or one still), an embedded PDF (a card, then its pages), a
+   code editor (its listing and last output), a video (its poster and where to watch it), a decorative window
+   frame, a data grid (its rows as a table).
+
+   HOW TO CHANGE IT
+     A form's look: its block below (.pe-online is the line every form shares). The size of a QR code's box: --pe-qr
+     (_tokens.scss), which a card with a long address raises for its own. The code is drawn over that box, into the
+     line's padding: a new padding of .pe-online is told to the engine too (forms/frame.js > CODE_PLACE and the places
+     after it; qr-sizes.test.mjs holds the two alike). The tallest frame of an animation: --pe-frame-cap (_tokens.scss).
+     A new form: its own block here, built from .pe-online and .pe-card.
+*/
+
+/* An animation, an embedded PDF, a code editor: each has a paper form (the engine) made of the same three
+   parts: what can be shown, one line that says what is missing, and the way back (an address and a QR code to
+   that very spot on the live page). */
+html[data-pe] .pe-online { display: flex; align-items: center; gap: 10pt; padding: 7pt 8pt 7pt 10pt; border-top: 0.75pt solid var(--pe-hair); break-inside: avoid; }
+html[data-pe] .pe-online-text { flex: 1; min-width: 0; font: 400 7.6pt/1.45 var(--pe-sans); color: var(--pe-ink-2); }
+html[data-pe] .pe-online-text b { display: block; font: 600 6.6pt/1.2 var(--pe-sans); letter-spacing: 0.1em; text-transform: uppercase; color: var(--pe-accent); margin-bottom: 2.5pt; }
+html[data-pe] .pe-online-text i { font-style: normal; font-family: var(--pe-mono); font-size: 0.94em; color: var(--pe-ink); overflow-wrap: anywhere; }
+
+html[data-pe] .pe-online-qr { flex: 0 0 var(--pe-qr); }
+html[data-pe] .pe-online-qr svg { display: block; width: var(--pe-qr); height: var(--pe-qr); }
+html[data-pe][data-pe-qr='off'] .pe-online-qr,
+html[data-pe][data-pe-qr='off'] .pe-mast-qr { display: none !important; }
+html[data-pe] .pe-card { margin: 2pt 0 var(--pe-gap); border: 0.75pt solid var(--pe-hair); border-radius: 3pt; break-inside: avoid; background: var(--pe-plate); text-align: left; }
+html[data-pe] .pe-card .pe-online { border-top: 0; }
+html[data-pe] .pe-card-icon { flex: 0 0 24pt; height: 24pt; border-radius: 6pt; background: var(--pe-wash); border: 0.75pt solid var(--pe-hair); display: grid; place-items: center; }
+html[data-pe] .pe-card-icon svg { width: 12pt; height: 12pt; fill: var(--pe-ink-2); }
+
+/* Animations: the frames that differ, two across; or one still beside its line. */
+html[data-pe] .pe-anim { margin: 2pt 0 var(--pe-gap); padding: 0; border: 0.75pt solid var(--pe-hair); border-radius: 3pt; break-inside: avoid; overflow: hidden; background: var(--pe-plate); text-align: left; }
+html[data-pe] .pe-anim-frames { display: grid; grid-template-columns: repeat(var(--pe-across, 2), minmax(0, 1fr)); gap: 6pt 5pt; padding: 7pt; background: var(--pe-wash); align-items: start; }
+html[data-pe] .theme-doc-markdown .pe-anim-frame img { display: block; margin: 0 auto; width: auto; max-width: 100%; max-height: var(--pe-frame-cap); border: 0.5pt solid var(--pe-hair); border-radius: 1.5pt; }
+html[data-pe] span.pe-anim-number { text-align: center; }
+html[data-pe] span.pe-anim-number { display: block; margin-top: 2.5pt; font: 500 5.8pt/1 var(--pe-sans); letter-spacing: 0.04em; color: var(--pe-ink-3); font-feature-settings: 'tnum'; }
+html[data-pe] span.pe-anim-number b { font-weight: 600; color: var(--pe-ink-2); }
+html[data-pe] .pe-anim[data-pe-count='1'] { display: grid; grid-template-columns: minmax(0, 46%) minmax(0, 1fr); align-items: stretch; }
+html[data-pe] .pe-anim[data-pe-count='1'] .pe-anim-frames { grid-template-columns: 1fr; align-content: center; border-right: 0.75pt solid var(--pe-hair); }
+html[data-pe] .pe-anim[data-pe-count='1'] .pe-online { border-top: 0; }
+
+/* An embedded PDF: a card, then its pages, each whole on a sheet and never larger than life. */
+html[data-pe] .pe-doc { margin: 11pt 0 var(--pe-gap); padding: 0; text-align: left; }
+html[data-pe] .pe-doc-card { border: 0.75pt solid var(--pe-hair); border-radius: 3pt; background: var(--pe-plate); break-inside: avoid; }
+html[data-pe] .pe-doc-card .pe-online { border-top: 0; }
+html[data-pe] .pe-doc-name { display: block; font: 600 8.6pt/1.3 var(--pe-sans); color: var(--pe-ink); overflow-wrap: anywhere; }
+html[data-pe] .pe-doc-facts { display: block; margin-bottom: 1.5pt; font-feature-settings: 'tnum'; }
+/* How tall a page is drawn (--pe-doc-h), and the smallest share of that it may be drawn at to close a hole or to save a
+   last sheet (--pe-fit-min: measure/holes.js), is the form's to say, from the size of the page's own words
+   (forms/document.js > sizesOf). It says both twice: for a page anywhere, and for the one that ends the text, which
+   leaves room for the colophon under it. */
+html[data-pe] .pe-doc-page { --pe-doc-h: var(--pe-doc-tall); --pe-fit-min: var(--pe-doc-share); margin: 11pt 0 0; break-inside: avoid; }
+html[data-pe] .pe-doc[data-pe-last] .pe-doc-page:last-child { --pe-doc-h: var(--pe-doc-tall-last); --pe-fit-min: var(--pe-doc-share-last); }
+html[data-pe] .pe-doc-sheet { position: relative; margin: 0 auto; container-type: inline-size; border: 0.5pt solid var(--pe-hair-2); background: var(--pe-paper); overflow: hidden; }
+/* (Not held to a picture's height, --pe-figure-cap: the page has its own, and a picture held to less with its width
+   kept is drawn flat. In a compact print, where that height is 6.5in, a page 7.25in tall lost a tenth of its own.) */
+html[data-pe] .theme-doc-markdown .pe-doc-sheet img { display: block; width: 100%; height: auto; max-height: none; }
+/* The page's own words over its picture, in ink nobody sees: Chrome keeps transparent text as text in a PDF.
+   Their digits are the font's plain ones: with the article's proportional figures, the system sans-serif set them
+   as glyphs of no code point of their own, which pdf.js read out of the PDF as private-use characters. */
+html[data-pe] .pe-doc-words { position: absolute; inset: 0; color: transparent; font-family: sans-serif; font-variant-numeric: normal; line-height: 1; user-select: text; }
+html[data-pe] span.pe-doc-run { position: absolute; white-space: pre; transform-origin: 0 0; }
+html[data-pe] .pe-doc-caption { display: block; margin-top: 4.5pt; text-align: center; font: 500 6.2pt/1 var(--pe-sans); letter-spacing: 0.03em; color: var(--pe-ink-3); font-feature-settings: 'tnum'; }
+html[data-pe] .pe-doc-caption b { font-weight: 600; color: var(--pe-ink-2); }
+/* The line that names the pages left online stays with the page it stands under. It is a paragraph, and is written with
+   a paragraph's weight, or the text's own paragraph rules win (_type.scss): it stood right under the caption, without
+   its room, in the size of the text. Under a document that ends the text it may go with the closing lines, which never
+   stand alone on a sheet: tied to both, it took the page over with them and left four tenths of a sheet empty. */
+html[data-pe] .theme-doc-markdown p.pe-doc-more { margin: 8pt 0 0 !important; font: 400 7.6pt/1.4 var(--pe-sans); color: var(--pe-ink-2); text-align: center; break-before: avoid; }
+html[data-pe] .theme-doc-markdown .pe-doc[data-pe-last] p.pe-doc-more { break-before: auto; }
+
+/* A code editor: a listing like the others, the last output when there is one, and the line that leads back. */
+html[data-pe] .pe-editor { margin: 2pt 0 var(--pe-gap); }
+html[data-pe] .pe-editor .theme-code-block { margin: 0 !important; border-radius: 3pt 3pt 0 0 !important; }
+html[data-pe] .pe-editor .theme-code-block + .theme-code-block { border-top: 0 !important; border-radius: 0 !important; }
+html[data-pe] .pe-editor .token-line { display: block; }
+/* An editor that loads while the edition is on (the print icon pressed in the first second of a visit): the site
+   draws it in place of the frame it waited in, which is right after the listing that stands for that frame, and
+   nothing has taken it off paper. It printed whole under its own listing, toolbar and all (14 editors on one
+   public page: 42 sheets for the 40 the step showed). The listing made from the waiting frame says the same code.
+   Weighed as the rule that takes a left-out piece off paper is (_page.scss). */
+html[data-pe] .pe-editor + section[data-ce-mode]:not(#pe-a):not(#pe-b) { display: none !important; }
+/* A video: its poster frame where the host gives one, what it is and where to watch it. */
+html[data-pe] .pe-video { display: flex; align-items: stretch; overflow: hidden; }
+html[data-pe] .pe-video .pe-online { flex: 1; min-width: 0; }
+/* The still is as high as the card, whatever the words beside it take, and covers its place. How wide that is a strut
+   says: as high as a card is at the least (its code and the room over and under it), in the film's shape, which the
+   engine writes on the still's box. (At a height of its own, 1.02in, it left a white strip of 2.5pt under it, and of
+   22pt beside a title of five lines.) */
+html[data-pe] .pe-video-poster { position: relative; flex: 0 0 auto; box-sizing: content-box; background: var(--pe-poster-ground); border-right: 0.75pt solid var(--pe-hair); }
+html[data-pe] .pe-video-poster::before { content: ''; display: block; height: calc(var(--pe-qr) + 14pt); aspect-ratio: inherit; }
+html[data-pe] .pe-video-poster img { position: absolute; inset: 0; display: block; width: 100% !important; height: 100% !important; max-height: none !important; object-fit: cover; margin: 0 !important; }
+html[data-pe] .pe-video-play { position: absolute; left: 50%; top: 50%; width: 22pt; height: 22pt; margin: -11pt 0 0 -11pt; border-radius: 50%; background: var(--pe-play-plate); display: grid; place-items: center; }
+html[data-pe] .pe-video-play svg { width: 12pt; height: 12pt; margin-left: 1pt; fill: var(--pe-play-ink); }
+html[data-pe] .pe-video-title { display: block; font: 600 9pt/1.3 var(--pe-sans); color: var(--pe-ink); margin-bottom: 2pt; }
+html[data-pe][data-pe-video='card'] .pe-video-poster { display: none; }
+/* Videos that sit side by side on screen are stacked on paper, each card the full width, and the first one stays
+   with the lines that introduce it. The box that holds them is marked by the engine (forms/frame.js > standInCard).
+   They stand as far apart as any two blocks. (A rule drew them 5pt nearer to each other. Where a page's spaces are
+   drawn in, that left 2.6pt, and the border of the one card read as a doubled rule with the border of the next.) */
+html[data-pe] .theme-doc-markdown [data-pe-cards] { display: block !important; break-before: avoid; }
+/* An item of a list that holds a film beside its words stays an item, and a cell a cell. (As a block the item lost its
+   number, and the next item took it.) Each may open a sheet: a list of films would else be one piece. */
+html[data-pe] .theme-doc-markdown li[data-pe-cards] { display: list-item !important; break-before: auto; }
+html[data-pe] .theme-doc-markdown td[data-pe-cards],
+html[data-pe] .theme-doc-markdown th[data-pe-cards] { display: table-cell !important; break-before: auto; }
+/* A note with its videos beside it is an <article> that is a grid, and in a grid the margins of what stands in it do
+   not fold into each other: the note had 14pt under it with two videos where it has 7 with one, and the heading after
+   them twice its space. So it flows as text does. A sheet may still end between the note and its cards, as in the
+   grid: tied to each other, the note with its heading and the first card went over in one piece, a fourth of a
+   sheet, and a page of 13 sheets had 15. */
+html[data-pe] .theme-doc-markdown article:has(> [data-pe-cards]) { display: block; }
+html[data-pe] .theme-doc-markdown article > [data-pe-cards] { break-before: auto; }
+/* A decorative window frame (BrowserWindow) keeps its outline and loses its shadow. */
+html[data-pe] .theme-doc-markdown :where(div):not(:not([class*='browserWindow_'])) { box-shadow: none !important; border: 0.75pt solid var(--pe-hair) !important; }
+/* A data grid: its rows as a table, then what stays online. */
+html[data-pe] .pe-grid { margin: 2pt 0 var(--pe-gap); break-inside: avoid; }
+/* (one longer than a third of a sheet breaks between two rows, as any table does: the engine measures it, measure/boxes.js) */
+html[data-pe] .pe-grid[data-pe-tall] { break-inside: auto; }
+/* The grid's table ends flush with the line under it. It must outweigh the table rule (_tables.scss), not merely
+   follow it: the site's minifier merges rules that say the same thing and may move this one above that rule (it
+   did, and the grid's table took the table's 12pt again). The figure in the selector gives the weight; the engine
+   writes the grid as a figure. */
+html[data-pe] figure.pe-grid table { margin-bottom: 0 !important; }
+/* (The dark sheet's plate ends with the column, so all of it that its box does not hold stands at the left: more of a gap.) */
+html[data-pe] .pe-grid .pe-online { border-top: 0; padding: 5pt 0 0; gap: 14pt; }
+/* A code drawn over its box's edges (draw.js, `overflow`) needs 5pt of clear paper under it as well as over it, and they
+   are the card's own, taken from the gap: a margin is not printed at the end of a sheet, and a code that stood on the one
+   under it had its plate's last edge on the next sheet. Under the line about the rows, whose right end is clear, the
+   paper over the code is that line's, so the card is no higher. */
+html[data-pe] .pe-grid:has(.pe-online-qr svg[overflow]) { margin-bottom: calc(var(--pe-gap) - 5pt); }
+html[data-pe] .pe-grid .pe-online:has(svg[overflow]) { padding: 5pt 0; }
+html[data-pe] .pe-grid .pe-grid-more + .pe-online:has(svg[overflow]) { padding: 0 0 5pt; }
+/* The line about the rows and the card are one piece, set as a picture in a line of text is: no sheet's edge can cut it.
+   No break is asked for before it, so the table's last row goes over with it: a card with no row above it does not say
+   what it is about. (Asked before a box that only wants no break inside, it had a code cut in two: the browser goes back
+   into no table that came over from the sheet before, and a break inside the box is then as good to it as one before it.
+   With nothing to break inside, the card stands alone there: under a table longer than a sheet that ends just where a
+   sheet does.) */
+html[data-pe] .pe-grid > table { break-after: avoid; }
+html[data-pe] .pe-grid-foot { display: inline-block; width: 100%; vertical-align: top; }
+html[data-pe] .pe-grid .pe-card-icon { display: none; }
+/* (with a paragraph's weight, as the line under a document's page) */
+html[data-pe] .theme-doc-markdown p.pe-grid-more { margin: 4pt 0 0 !important; font: 400 7.6pt/1.4 var(--pe-sans); color: var(--pe-ink-2); }
+html[data-pe] .pe-editor .pe-online { border: 0.75pt solid var(--pe-hair); border-top: 0; border-radius: 0 0 3pt 3pt; background: var(--pe-plate); break-before: avoid; padding: 5pt 8pt 5pt 9pt; }
+html[data-pe] .pe-editor .pe-card-icon { flex-basis: 20pt; height: 20pt; }
+/* A picture that did not load: what stands in its place (the engine, fit/pictures.js), so that the sentence that
+   announces it does not point at nothing. A small quiet box: a sign, and the picture's own words for itself (its alt
+   text, else its file's name). It is never wider than what holds it, so it does not push a table's columns apart
+   (a share of a cell counts as nothing while the columns are worked out). */
+html[data-pe] .pe-nopic { display: inline-flex; align-items: center; justify-content: center; gap: 5pt; box-sizing: border-box; min-width: min(1.6in, 100%); max-width: 100%; min-height: 0.5in; padding: 5pt 9pt; border: 0.75pt dashed var(--pe-hair-2); border-radius: 3pt; vertical-align: middle; font: 400 7.6pt/1.35 var(--pe-sans); color: var(--pe-ink-2); text-align: left; break-inside: avoid; }
+html[data-pe] .pe-nopic > .pe-nobr,
+html[data-pe] .pe-nopic > .pe-nopic-words { min-width: 0; }
+html[data-pe] .pe-nopic svg { flex: 0 0 auto; width: 11pt; height: 11pt; fill: var(--pe-ink-3); }
+html[data-pe] .pe-nopic i { min-width: 0; font-style: normal; font-family: var(--pe-mono); font-size: 0.94em; overflow-wrap: anywhere; }
+/* Among words, and for a picture no larger than a sign: the sign and the alt text in the line's own type. The sign is
+   as high as the text and stands on its line, so the line keeps its height. */
+html[data-pe] .pe-nopic.pe-nopic-line { display: inline; min-width: 0; min-height: 0; padding: 0; border: 0; vertical-align: baseline; font: inherit; text-align: inherit; break-inside: auto; }
+html[data-pe] .pe-nopic-line .pe-nobr { white-space: nowrap; }
+html[data-pe] .pe-nopic.pe-nopic-line svg { display: inline-block; width: 0.95em; height: 0.95em; margin: 0; vertical-align: -0.12em; }
+html[data-pe] svg + span.pe-nopic-first { margin-left: 0.25em; }

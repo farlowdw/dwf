@@ -1,0 +1,174 @@
+/* print/_page.scss — the page around the article: what never prints (the navbar, the sidebars, the footer,
+   the controls), what the reader or a paper form left out, the wrappers between the page and the article made
+   plain blocks so the article can break across sheets, margin notes, the article's width on screen while the
+   edition measures it, and what changes on paper itself (@media print).
+
+   The sheet's own measures are not here: an @page rule cannot hang on an attribute, so the engine writes the
+   paper size (when it is pinned), the margins (a whole number of px of text area for each paper), the running
+   head and foot and the dark sheet's colour into a style element of its own. What must stay static is what
+   is here: the article takes the page area's width on paper and --pe-area (the engine's measure of that width
+   in px) on screen.
+
+   HOW TO CHANGE IT
+     A piece of the theme that must not print: a selector in the first rule. Something the engine leaves out is
+     marked data-pe-skip, -hide or -off by the engine, not here. A wrapper that stays a box on paper: a selector
+     in the wrappers' rule. (Both rules ask for a piece with a made-up class name by its tag as well,
+     `:where(div):not(:not([class*='x']))`: _print.scss says why, WHAT A SELECTOR COSTS.) The room for margin
+     notes: the padding in the print rule (and NOTE_ROOM, the left margin the engine gives them). The text's own
+     width: the hair on its right side, and nothing else.
+*/
+
+/* ---------------------------------------------------------------- what never prints */
+
+html[data-pe] .navbar,
+html[data-pe] .theme-doc-sidebar-container,
+html[data-pe] footer.footer,
+html[data-pe] .theme-doc-toc-mobile,
+html[data-pe] .theme-doc-breadcrumbs,
+html[data-pe] .pagination-nav,
+html[data-pe] .theme-doc-footer,
+html[data-pe] giscus-widget,
+html[data-pe] article:not(.markdown *) ~ hr,
+html[data-pe] article:not(.markdown *) ~ br,
+html[data-pe] :where(div):not(:not([class*='feedback_'])),
+html[data-pe] .theme-back-to-top-button,
+html[data-pe] .hash-link,
+html[data-pe] :where(div):not(:not([class*='buttonGroup'])),
+html[data-pe] [class*='docItemCol'] ~ .col,
+html[data-pe] :where(div):not(:not([class*='announcementBar'])),
+html[data-pe] :where(a):not(:not([class*='skipToContent'])),
+html[data-pe] .navbar-sidebar,
+html[data-pe] .navbar-sidebar__backdrop,
+html[data-pe] .pe-print-btn {
+	display: none !important;
+}
+
+/* What the reader left out, and what a paper form stands in for. The two :not() parts carry no meaning: they
+   give the rule the weight of an id, so that no "display" rule further down (a table, a tab panel shown on
+   paper) can bring a left-out piece back.
+   [data-pe-off] is everything beside the path from the article up to the page, and everything in the article
+   beside its title and its text (the engine): the edition does not depend on the theme's class names. */
+html[data-pe] [data-pe-skip]:not(#pe-a):not(#pe-b),
+html[data-pe] [data-pe-hide]:not(#pe-a):not(#pe-b),
+html[data-pe] [data-pe-off]:not(#pe-a):not(#pe-b) {
+	display: none !important;
+}
+
+/* The path itself: each wrapper between the page and the article becomes a plain block. */
+html[data-pe] [data-pe-path] {
+	display: block !important;
+	position: static !important;
+	float: none !important;
+	width: auto !important;
+	max-width: none !important;
+	height: auto !important;
+	min-height: 0 !important;
+	margin: 0 !important;
+	padding: 0 !important;
+	border: 0 !important;
+	flex: none !important;
+	overflow: visible !important;
+	transform: none !important;
+	contain: none !important;
+	background: none !important;
+	box-shadow: none !important;
+}
+/* A box that sticks on scrolling sits where it was written (one fixed to the window is left out, [data-pe-hide]);
+   a box that scrolled sideways is opened, and either made a little smaller or made to wrap (the engine,
+   guardBoxes). */
+html[data-pe] .theme-doc-markdown [data-pe-unfix]:not(#pe-a) { position: static !important; }
+html[data-pe] .theme-doc-markdown [data-pe-unscroll]:not(#pe-a) { overflow: visible !important; max-width: 100% !important; }
+html[data-pe] .theme-doc-markdown [data-pe-unscroll='fit']:not(#pe-a) { zoom: var(--pe-fit, 1); }
+html[data-pe] .theme-doc-markdown [data-pe-unscroll='wrap']:not(#pe-a),
+html[data-pe] .theme-doc-markdown [data-pe-unscroll='wrap']:not(#pe-a) * { width: auto !important; min-width: 0 !important; max-width: 100% !important; white-space: normal !important; overflow-wrap: anywhere !important; }
+
+/* The layout's wrappers become plain blocks, so the article can be a sheet and can break across sheets. */
+/* "article:not(.markdown *)" is the page's own article: an <article> an author wrote inside the text is not a sheet. */
+html[data-pe] #__docusaurus,
+html[data-pe] .main-wrapper,
+html[data-pe] :where(div):not(:not([class*='docsWrapper'])),
+html[data-pe] :where(div):not(:not([class*='docRoot'])),
+html[data-pe] main:not(:not([class*='docMainContainer'])),
+html[data-pe] main[class*='docMainContainer'] > .container,
+html[data-pe] main[class*='docMainContainer'] > .container > .row,
+html[data-pe] :where(div):not(:not([class*='docItemCol'])),
+html[data-pe] :where(div):not(:not([class*='docItemContainer'])) {
+	display: block !important;
+	width: auto !important;
+	max-width: none !important;
+	min-height: 0 !important;
+	margin: 0 !important;
+	padding: 0 !important;
+	flex: none !important;
+	overflow: visible !important;
+}
+
+/* ---------------------------------------------------------------- the text, a hair inside the sheet */
+
+/* The text's content is 1/64px (Chrome's smallest length) narrower than the sheet's text area. By rounding, a line of
+   text may end that much past its box (it did on 4 of 248 pages), and Chrome draws a page that reaches past the text
+   area by any amount a little smaller: at 0.99998 of its size every sheet ends a hair late, and the first box of the
+   next sheet can leave a line of its paint at the foot of this one. With the hair inside, none of the 248 is drawn
+   smaller; none has a sheet more for it, and on seven of them one line breaks a word earlier. (:not(#pe-a), as above,
+   only gives the rule weight: on a standalone page the article itself is the text, and the rule for paper below takes
+   an article's padding away.) */
+html[data-pe] .theme-doc-markdown:not(#pe-a) { padding-right: 0.015625px !important; }
+
+/* ---------------------------------------------------------------- margin notes (a book's page marks) */
+
+/* "p. 36" marks where a page of the book begins. On a wide window the site hangs it in the margin beside the
+   text; a sheet has that margin too, so on paper it is a margin note and takes no room in the text. */
+html[data-pe] .theme-doc-markdown { position: relative; }
+html[data-pe] .theme-doc-markdown .page-mark { display: inline !important; margin: 0 !important; }
+html[data-pe] .theme-doc-markdown .page-mark__box {
+	position: absolute !important;
+	top: auto !important;
+	right: calc(100% + 8pt) !important;
+	transform: none !important;
+	font: 500 6.4pt/1 var(--pe-sans) !important;
+	letter-spacing: 0.02em;
+	color: var(--pe-ink-3) !important;
+	white-space: nowrap;
+	text-align: right;
+}
+html[data-pe] .theme-doc-markdown .page-mark__label {
+	display: block !important;
+	padding: 0 !important;
+	border-radius: 0 !important;
+	background: none !important;
+	font-weight: 500 !important;
+	line-height: calc(var(--pe-base) * 1.55) !important;
+}
+
+/* On screen the article takes the sheet's column whenever the edition is on and the sheets are not shown, so
+   that whatever the engine measures while it sets the page up (how tall a box is, which lines wrap, which
+   boxes are short enough to stay whole: measure/breaks.js) is measured at the width of paper (--pe-area: the
+   whole px Chrome lays the page area out at, set by the engine from its sheetBox()). That holds with the
+   options step open too: there the page is set up before the first sheet is shown and again after every
+   change of an option (the step takes the sheets down first), and a page set up at the window's width would
+   break differently from the same page printed without the step. While the sheets are shown
+   (html[data-pe-pager], preview/pager.js) the paper rules are on and give the width; on paper itself the rule
+   below gives the article the page's own width. */
+@media screen {
+	html[data-pe]:not([data-pe-pager]) article:not(.markdown *) { width: var(--pe-area, 6.9in); }
+	/* While the page is set up, each formula's hidden copy (its MathML: 1 px, clipped, out of the flow, there
+	   for screen readers) is left out of layout: more than a quarter of the elements of a page of formulas,
+	   paid for by every question the engine asks of the page (setting up 82 sheets of formulas: 0.75 s with
+	   them, 0.64 s without). The page behind the options step is not read aloud, and paper keeps the copies:
+	   this rule is the screen's alone, and the measure has its own (measure/paginate.js > unseenParts). */
+	html[data-pe] .katex-mathml { display: none !important; }
+}
+
+/* ---------------------------------------------------------------- on paper */
+@media print {
+	/* Margin notes: the page area starts further left (the engine narrows the sheet's left margin), and the
+	   article takes the difference as padding, so the text stays where it was and the notes are painted. */
+	html[data-pe][data-pe-notes] article:not(.markdown *) { padding-left: 0.5in !important; }
+	/* Whatever lives on <body> beside the site's root (tooltips, dialogs, a zoomed picture) is not the article. */
+	html[data-pe] body > :not(#__docusaurus):not(script):not(style) { display: none !important; }
+	html[data-pe] article *, html[data-pe] article *::before, html[data-pe] article *::after { text-shadow: none !important; filter: none !important; }
+	html[data-pe],
+	html[data-pe] body { background: var(--pe-sheet) !important; }
+	html[data-pe] #__docusaurus { padding: 0 !important; }
+	html[data-pe] article:not(.markdown *) { width: auto !important; min-height: 0 !important; margin: 0 !important; padding: 0 !important; box-shadow: none !important; zoom: 1 !important; background: none !important; }
+}
