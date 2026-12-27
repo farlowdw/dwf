@@ -52,7 +52,7 @@ import rehypeKatex from 'rehype-katex';
 // PDF viewer and the build id.
 const {
   ADDITIONAL_LANGUAGES, MAGIC_COMMENTS, admonitionsConfig, buildIdPlugin, codeRunnerPlugin, katexCssPlugin,
-  katexOptions, pdfjsWorkerPlugin, preprocessDropDownIc, rehypeDropDownIc, remarkDropDownIc,
+  katexOptions, pdfjsWorkerPlugin, preprocessDropDownIc, printPlugin, rehypeDropDownIc, remarkDropDownIc,
 } = require('./shared/wiring/index.cjs');
 
 /** @type {import('@docusaurus/types').Config} */
@@ -82,6 +82,13 @@ const config = {
       '/docs/reference-list',
     ],
     forbiddenFeedbackBlogPaths: [
+    ],
+    printEnabled: true,
+    forbiddenPrintDocPaths: [
+    ],
+    forbiddenPrintBlogPaths: [
+    ],
+    allowedPrintPagePaths: [
     ],
     feedbackCaptchaSiteKey: '0x4AAAAAAGPM0tLKSbWTmQs5',
   },
@@ -202,6 +209,7 @@ const config = {
     // `npm run build` only: a fresh build id in every page's <meta> and in build/build-id.json, read
     // by src/clientModules/buildIdReload.js (shared/plugins/build-id). It takes no options.
     buildIdPlugin(),
+    printPlugin({ words: require('./src/print/words.js') }),
   ],
 
   themeConfig:
