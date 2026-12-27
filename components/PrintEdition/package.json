@@ -1,0 +1,4 @@
+{
+	"//": "Marks the print shell's .js files as ES modules, so that `node --test` and the print plugin's build-time check load rules.js as it stands (webpack reads ES modules either way). To change it: keep the type while the files use import and export.",
+	"type": "module"
+}

@@ -1,0 +1,17 @@
+/* _heads.scss: the rules of what the count itself puts into the page or marks on it from a measure
+   (shared/lib/print/measure). What a mark means and when it is set is said in the file that sets it.
+
+   HOW TO CHANGE IT
+   A new mark of the count gets its rule here, under a comment that names the file that sets it; a rule that only
+   dresses a kind of content belongs in that content's own partial. */
+
+/* The head of a table drawn in a listing, said again where the listing goes on (measure/heads.js): each
+   copy stays with the line after it, so the copies open the sheet together with the line they stand
+   before, and no rule of the listing's own lines ties the first copy to the line before it. */
+html[data-pe] .theme-code-block .token-line.pe-code-head.pe-code-head { break-after: avoid !important; break-before: auto !important; }
+
+/* A listing that is one table (measure/heads.js > tableHeads): its lines are a table of one cell, and the
+   head lines stand in a head group, which the browser repeats on every sheet the listing runs onto. The lines
+   stay blocks inside the cell, so they break, wrap and are marked as in any listing. */
+html[data-pe] .theme-code-block[data-pe-table] pre code { display: table !important; table-layout: fixed; width: 100% !important; border-spacing: 0; border-collapse: separate; }
+html[data-pe] .theme-code-block[data-pe-table] .pe-code-thead { display: table-header-group; break-inside: avoid; }

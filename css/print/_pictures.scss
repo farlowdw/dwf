@@ -1,0 +1,149 @@
+/* print/_pictures.scss — pictures, figures and diagrams: a picture is never wider than the column nor taller
+   than a sheet (--pe-figure-cap) and is never split; a figure is one piece; a picture made for one colour mode
+   shows only in its tone; a diagram (Mermaid) is one piece, never wider than the column, drawn light for the
+   light sheet; a label in a drawing takes an ink that shows on the shape under it.
+
+   HOW TO CHANGE IT
+     The tallest a picture or a diagram may be: --pe-figure-cap (_tokens.scss). The space around a diagram:
+     --pe-diagram-above and -below. A new kind of picture that must stay whole: a selector in the figure rule.
+     The place Mermaid makes a drawing in, by its name in the version the site uses: the rule that ends the
+     diagrams' part, and forms/mermaid.js.
+*/
+
+/* ---------------------------------------------------------------- labels in drawings */
+
+/* A label in a drawing that would not show on the shape under it takes the ink that does (guardDrawings). */
+html[data-pe] .theme-doc-markdown svg [data-pe-on='pale']:not(#pe-a),
+html[data-pe] .theme-doc-markdown svg [data-pe-on='pale']:not(#pe-a) * { fill: var(--pe-on-pale) !important; color: var(--pe-on-pale) !important; }
+html[data-pe] .theme-doc-markdown svg [data-pe-on='deep']:not(#pe-a),
+html[data-pe] .theme-doc-markdown svg [data-pe-on='deep']:not(#pe-a) * { fill: var(--pe-on-deep) !important; color: var(--pe-on-deep) !important; }
+
+/* ---- diagrams (Mermaid). A diagram is one piece: it is not split over two sheets and never wider than the
+   column. One drawn for the other tone is replaced by its twin, the same diagram drawn for the edition's tone
+   (.pe-mermaid-twin, right after its box: the print plugin's Mermaid follower draws it, the engine shows it);
+   the twin is dressed as the box is. [data-pe-invert] is the fallback while no twin is ready: the drawing with
+   its colours turned over. */
+html[data-pe] article .docusaurus-mermaid-container,
+html[data-pe] article .pe-mermaid-twin { break-inside: avoid; margin: var(--pe-diagram-above) 0 var(--pe-diagram-below); text-align: center; }
+/* Mermaid gives each drawing its natural width as an inline max-width, so a small diagram stays small and a wide
+   one shrinks to the column: that is left alone. Its height follows from its shape (a height attribute would
+   leave a band of nothing above and below), and it is never taller than a sheet. */
+html[data-pe] article .docusaurus-mermaid-container svg,
+html[data-pe] article .pe-mermaid-twin > svg { height: auto !important; max-height: var(--pe-figure-cap); }
+/* A drawing of a fixed size (a width attribute and no inline max-width: a radar chart) is held to the column by
+   the theme's own rule on its box (.container > svg); the twin has no such class, so it gets the same rule. */
+html[data-pe] article .pe-mermaid-twin { max-width: 100%; }
+html[data-pe] article .pe-mermaid-twin > svg { max-width: 100%; }
+html[data-pe] article .docusaurus-mermaid-container[data-pe-invert]:not(#pe-a) svg { filter: invert(1) hue-rotate(180deg) !important; }
+/* The place a drawing is made in. Mermaid puts each drawing into a box of its own at the end of <body>, lays it out
+   there to take the sizes of its labels, and takes it away when it is done (dmermaid-svg-…; a twin's: dpe-mermaid-…).
+   The edition leaves out whatever stands beside the article ([data-pe-off]), and on paper and while the sheets are
+   shown all of <body> beside the site's root (_page.scss). A drawing in work when the edition was put on lost its
+   place that way: every label had no size, Mermaid gave up ("Could not find a suitable point for the given
+   distance"), and the diagram was gone from the page until it was loaded again. So the place keeps its width and is
+   laid out, where nobody sees it: it draws nothing, has no height and moves nothing. (The names: forms/mermaid.js >
+   WORKPLACE.)
+   The same for the bare <svg> Mermaid puts at the end of <body> to take the size of a line of text (its
+   calculateTextDimensions: a sequence diagram's, a C4 diagram's): it has no id to go by. While the sheets were
+   shown it was not laid out, every line had no size, and Mermaid gave up with "svg element not in render tree":
+   with the print icon pressed in the first instant of a visit, the diagrams still being drawn, the theme's error
+   message stood in their place on the page and on the sheets, and stayed on the page after the edition.
+   And it is drawn at its own size. While the sheets are shown <body> is drawn through the preview's transform, a
+   scale in it (0.75 in a window of 1440 px), and Mermaid takes the size of a label as it is drawn: every box was made
+   for three quarters of its words, and the labels of a diagram first drawn then stood cut, on the sheets and for good
+   on the reader's own page ("DELIVERY-ADDRESS" as "DELIVERY-ADD": 26 of the 37 labels of a page with six diagrams,
+   its scripts a second late each). The preview says what its scale is (--pe-shown-scale: preview/pager.js), and
+   the place is drawn at one over it. The property is one that is not handed down (the preview says so to the
+   browser: handed down, each change of it had the whole page styled anew), so the place takes it from <body> by
+   name; without the preview it is 1. */
+html[data-pe] body > [id^='dmermaid-svg-']:not(#pe-a):not(#pe-b),
+html[data-pe] body > [id^='dpe-mermaid-']:not(#pe-a):not(#pe-b),
+html[data-pe] body > svg:not(#pe-a):not(#pe-b) {
+	display: block !important;
+	position: absolute !important;
+	top: 0 !important;
+	left: 0 !important;
+	width: 100% !important;
+	height: 0 !important;
+	overflow: hidden !important;
+	visibility: hidden !important;
+	--pe-shown-scale: inherit;
+	transform: scale(calc(1 / var(--pe-shown-scale, 1))) !important;
+	transform-origin: 0 0 !important;
+}
+
+/* ---------------------------------------------------------------- pictures and figures */
+
+html[data-pe] .theme-doc-markdown img { max-width: 100%; max-height: var(--pe-figure-cap); height: auto; break-inside: avoid; }
+/* A picture with a width of its own keeps its shape where the sheet holds its height. Held by its height alone it kept
+   that width and stood flat. So the tallest it may be is said as a width as well, the one its shape makes of it (the
+   engine writes the shape: --pe-ratio, width by height), and its height always follows. On a landscape sheet the
+   tallest is the room the sheet has (_landscape.scss). */
+html[data-pe] .theme-doc-markdown img[data-pe-ratio] { max-width: min(100%, calc(var(--pe-figure-cap) * var(--pe-ratio))); height: auto !important; }
+html[data-pe] .theme-doc-markdown .pe-land img[data-pe-ratio] { max-width: min(100%, calc(var(--pe-land-room, 6.2in) * var(--pe-ratio))); }
+/* Pictures their author set side by side, a margin between them, that the sheet's column sets one under the other
+   (the engine marks each that has its line to itself: fit/pictures.js > setApart). The margin held them off their
+   place and they touched from above. Each is a block of its own, where its box sets its lines, with the text's own
+   gap between two; a block, not a line, since one that is drawn smaller to close a hole would slip up beside the
+   other. */
+html[data-pe] .theme-doc-markdown img[data-pe-alone] { display: block; margin: 0 0 var(--pe-gap) !important; }
+html[data-pe] .theme-doc-markdown img[data-pe-alone-last] { margin-bottom: 0 !important; }
+html[data-pe] .theme-doc-markdown img[data-pe-alone] + br { display: none; }
+html[data-pe] .theme-doc-markdown img[data-pe-alone='center'] { margin-left: auto !important; margin-right: auto !important; }
+html[data-pe] .theme-doc-markdown img[data-pe-alone='end'] { margin-left: auto !important; }
+/* Whatever else gives a picture a box that is not its shape, the picture is drawn whole in that box and never
+   stretched to it. (Written light: a site's own rule for a picture that fills its box, cropped, holds.) */
+:where(html[data-pe] .theme-doc-markdown) img { object-fit: contain; }
+/* A picture in a list item, under the item's words (the engine marks its box: fit/pictures.js > boxInItem). The
+   paragraph over it leaves the room one line of an item leaves the next (_lists.scss: --pe-item-p-gap), a third of
+   what other pictures have over them, while the room under it was the whole of theirs (the site's own: 1em). The two
+   are shared out anew, half over it and half under it: so a list of pictures is as long as it was. (With the whole
+   room over it as well, three pages of pictures had a sheet more.) */
+html[data-pe] .theme-doc-markdown [data-pe-in-item] {
+	margin-top: calc((1em + var(--pe-item-p-gap)) / 2) !important;
+	margin-bottom: calc((1em + var(--pe-item-p-gap)) / 2) !important;
+}
+/* A picture with one file for each colour mode (ThemedImage) shows the one for the edition's tone; the convention
+   of a "#gh-dark-mode-only" address is honoured the same way. */
+html[data-pe] .theme-doc-markdown img[data-pe-themed] { display: initial !important; }
+html[data-pe][data-pe-tone='light'] .theme-doc-markdown img[src$='#gh-dark-mode-only'],
+html[data-pe][data-pe-tone='dark'] .theme-doc-markdown img[src$='#gh-light-mode-only'] { display: none !important; }
+/* An author's figure is one piece; so is a paragraph that holds only a picture, and a box that holds only a picture
+   and its caption (the engine marks both: measure/keeps.js). */
+html[data-pe] .theme-doc-markdown figure:not([data-pe-gen]),
+html[data-pe] .theme-doc-markdown [data-pe-figure] { break-inside: avoid; }
+/* A caption opens no sheet away from what it is the caption of, in whatever box the two stand: where it is not the
+   first thing there, it stays with what is over it; where it is, what is under it stays with it. (Not asked of a
+   caption that is alone in its box: what a last child asks for runs out to the box, and would tie that to the block
+   after it.) */
+html[data-pe] .theme-doc-markdown figcaption:not(:first-child) { break-before: avoid; }
+html[data-pe] .theme-doc-markdown figcaption:first-child:not(:last-child) { break-after: avoid; }
+/* Pictures set one under the other in a box that holds nothing else (the engine marks the box): a sheet may end
+   between any two of them. Each is a line of its box, and the two lines a box keeps together at a sheet's edge
+   held a pair of pictures like two lines of a sentence: the sheet before them stayed half empty. */
+html[data-pe] .theme-doc-markdown [data-pe-pile] { orphans: 1; widows: 1; }
+html[data-pe] .theme-doc-markdown [data-pe-figure][data-pe-pile] { break-inside: auto; }
+/* A picture on a line of its own in a paragraph that may part is a block of its own (the engine marks it): the words
+   under it break as text does, and it stays with the words over it. The line break right after it would be an empty
+   line, and is not set: the engine marks that very break (data-pe-empty, _type.scss), as a rule for "the break after a
+   picture" knows elements only and took an author's line break further on, between two lines of words. And where the
+   break goes the picture must be a block, whatever its own style says (!important): one its author had set in the line
+   as a box (inline-block) had the words pulled up beside it. */
+html[data-pe] .theme-doc-markdown [data-pe-opens] { display: block !important; margin-bottom: var(--pe-gap); }
+html[data-pe] .theme-doc-markdown [data-pe-opens='held'] { break-before: avoid; }
+/* It stands where its line had it, in the middle of the column or at its far side: a text's alignment moves no block,
+   so the engine says which, and margins do it, whatever its own style says of them. A frame that was a box in the line
+   stays as wide as its picture, unless its author gave it a width. */
+html[data-pe] .theme-doc-markdown [data-pe-stands~='middle'] { margin-left: auto !important; margin-right: auto !important; }
+html[data-pe] .theme-doc-markdown [data-pe-stands~='right'] { margin-left: auto !important; }
+html[data-pe] .theme-doc-markdown [data-pe-stands~='left'] { margin-right: auto !important; }
+:where(html[data-pe] .theme-doc-markdown [data-pe-stands~='narrow']) { width: fit-content; }
+/* Two or three lines over a paragraph's first picture would be torn, held to it like that. So it stays a line, and
+   the paragraph keeps as many lines at a sheet's foot as those and the picture are (the engine counts them). */
+html[data-pe] .theme-doc-markdown p[data-pe-lines='3'] { orphans: 3; }
+html[data-pe] .theme-doc-markdown p[data-pe-lines='4'] { orphans: 4; }
+/* Words in an item that lead to a picture (or to any other block) and have no paragraph of their own, so nothing to
+   carry a mark: the block stays with them (the engine: measure/keeps.js > readLooseWords). */
+html[data-pe] .theme-doc-markdown [data-pe-held] { break-before: avoid; }
+/* A figure of text only that is longer than a quarter of a sheet may break like the text it is (the engine). */
+html[data-pe] .theme-doc-markdown figure[data-pe-tall]:not([data-pe-gen]) { break-inside: auto; }

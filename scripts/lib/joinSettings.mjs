@@ -70,6 +70,8 @@ export const SITE_LINES = Object.freeze({
   'shared:bump': 'node shared/scripts/bump.mjs',
   'shared:all': 'node shared/scripts/all.mjs',
   'shared:compare': 'node shared/scripts/compare.mjs',
+  'shared:print-proof': 'node shared/scripts/print-proof.mjs',
+  'shared:print-pdfs': 'node shared/scripts/print-pdfs.mjs',
 });
 
 /** The check that stops an old MUI name. A site's verify line runs it first. */

@@ -1,0 +1,126 @@
+/* print/_components.scss — what a component of the sites prints as where the edition cannot leave it as it is on the
+   screen: the grey of a component's small print; an aside that a raised mark holds back, as a note; the site's list of
+   references, with the address of each work; the UI library's text component, in the edition's type.
+
+   HOW TO CHANGE IT
+     A component gets its rules here when the edition's own type, inks or addresses are to take the place of what the
+     component draws; what opens and closes is in _dropdowns-tabs.scss, what paper cannot hold in _paper-forms.scss.
+     A name of a component is one of selectors.js, and every selector ends in a tag, a class or a mark of the
+     engine's (css/_print.scss, WHAT A SELECTOR COSTS).
+*/
+
+/* ---------------------------------------------------------------- small print */
+
+/* The grey the sites' components set their small print in is one of Infima's scale, and on white it stands at 3.1 to 1:
+   the labels over a question box and the words of its switch could barely be read on paper. (The rule that moves an ink
+   which would not show, fit/colours.js, reads what an author wrote on an element, and moves an ink that stands under
+   3 to 1: this one is written in the site's stylesheet, and stands just over it.) Inside the edition the scale's grey
+   is the edition's own quiet ink, 4.8 to 1, in either tone. It is used for words alone on all five sites (40 rules);
+   the greys of their lines and fills are other steps of the scale. */
+html[data-pe] .theme-doc-markdown { --ifm-color-emphasis-600: var(--pe-ink-3); }
+
+/* ---------------------------------------------------------------- an aside behind a raised mark, as a note */
+
+/* Its text stands at the foot of the box or the paragraph its mark is in (the engine puts it there: forms/asides.js), as
+   a book sets a note: small, a short rule over it, its mark before it. It never parts from the last lines above it. The
+   rule is an edge and not a fill: Chrome's PDF leaves fills this thin out (_type.scss, hr). (The margin above it counts
+   only under words that stand in a box without a paragraph: under a paragraph it falls into that one's own.) */
+html[data-pe] .theme-doc-markdown .pe-asides {
+	margin: 5pt 0 var(--pe-gap);
+	font-size: 0.86em;
+	line-height: 1.42;
+	color: var(--pe-ink-2);
+	break-before: avoid;
+	break-inside: avoid;
+	text-wrap: pretty;
+}
+html[data-pe] .theme-doc-markdown .pe-asides::before { content: ''; display: block; width: 36pt; margin: 0 0 4pt; border-top: 0.6pt solid var(--pe-ink-3); }
+html[data-pe] .theme-doc-markdown .pe-aside + .pe-aside { margin-top: 1.5pt; }
+html[data-pe] .theme-doc-markdown li[data-pe-noted] { break-inside: avoid; }
+html[data-pe] .theme-doc-markdown [data-pe-over-note] { break-after: avoid; }
+/* The mark is the same in both places: raised, in the ink of its text (a link's blue would send a reader to look for an
+   address), its line of no height, so that it parts no lines. The note of a link stands beside it where the links are
+   printed as notes: that one is a small bold number in grey, and a mark that is a number becomes a sign there. */
+html[data-pe] .theme-doc-markdown [data-pe-aside] { font-size: 0.7em !important; line-height: 0; vertical-align: super; }
+html[data-pe] .theme-doc-markdown [data-pe-aside='sign'] { font-size: 1em !important; vertical-align: baseline !important; }
+html[data-pe] .theme-doc-markdown [data-pe-aside] a { color: inherit !important; }
+
+/* ---------------------------------------------------------------- the site's list of references */
+
+/* Set as the edition's own list of works cited is (_furniture.scss, .pe-end): the number in a column of its own beside
+   its entry, and the address of the work in the place of a link that said only that one can go there (the engine:
+   forms/reference-list.js). The number is a heading, and stays one, a line above its entry: the entry is pulled up
+   beside it, by the line it takes. An entry and its number are one piece on one sheet. (The inset at the number's top is
+   a heading's own, _headings.scss: without it Chrome writes its bookmark twice at a sheet's head. The room a heading
+   may ask for below it, --pe-need there, is given back the same way; Firefox has no other way to keep the two together.) */
+html[data-pe] .theme-doc-markdown h4[data-pe-work='number'] {
+	min-width: 2em;
+	width: max-content;
+	margin: 3pt 0 calc(-1em * var(--pe-leading) - var(--pe-need, 0pt)) !important;
+	padding: 0.25em 0 var(--pe-need, 0pt);
+	font-size: 1em !important;
+	font-weight: 500 !important;
+	line-height: var(--pe-leading) !important;
+	font-feature-settings: 'tnum';
+	text-align: right;
+	color: var(--pe-ink-3) !important;
+}
+html[data-pe] .theme-doc-markdown [data-pe-work='entry'] { display: block; padding-left: calc(2em + 7pt); break-inside: avoid; text-wrap: pretty; }
+html[data-pe] .theme-doc-markdown [data-pe-work] .pe-url { font-style: normal; font-family: var(--pe-mono); font-size: 0.86em; }
+html[data-pe] .theme-doc-markdown [data-pe-work] .pe-url a { color: var(--pe-ink-2) !important; }
+@supports (-moz-appearance: none) {
+	html[data-pe] .theme-doc-markdown h4[data-pe-work='number'] { --pe-need: 30pt; }
+}
+
+/* ---------------------------------------------------------------- the UI library's text component */
+
+/* A page may be built from it (/about is), and it sets every text in a face and size of its own: Helvetica at 12pt under
+   headings of 10.4pt, a sheet and a quarter where one sheet does. Inside the edition its body text is a paragraph and
+   its heading variants are the headings of their level; what is a heading by its tag is one already (_headings.scss).
+   Named by their variants and not by the component: the variant that inherits (the text of a link) has nothing of its
+   own, and may stand in code. Only a text that is a box has a paragraph's space: the label of a switch is not one. */
+html[data-pe] .theme-doc-markdown .MuiTypography-body1,
+html[data-pe] .theme-doc-markdown .MuiTypography-body2,
+html[data-pe] .theme-doc-markdown .MuiTypography-subtitle1,
+html[data-pe] .theme-doc-markdown .MuiTypography-subtitle2 {
+	font-family: var(--pe-text);
+	font-size: 1em;
+	line-height: var(--pe-leading);
+	letter-spacing: normal;
+	orphans: 2;
+	widows: 2;
+	text-wrap: pretty;
+}
+html[data-pe] .theme-doc-markdown div.MuiTypography-body1,
+html[data-pe] .theme-doc-markdown div.MuiTypography-body2,
+html[data-pe] .theme-doc-markdown div.MuiTypography-subtitle1,
+html[data-pe] .theme-doc-markdown div.MuiTypography-subtitle2 { margin: 0 0 var(--pe-gap); }
+html[data-pe] .theme-doc-markdown .MuiTypography-caption,
+html[data-pe] .theme-doc-markdown .MuiTypography-overline { font-size: 0.86em; line-height: 1.42; }
+html[data-pe] .theme-doc-markdown .MuiTypography-caption { font-family: var(--pe-text); }
+/* A label over a piece (small capitals, spaced: the library's variant, a site's own class of that name) is one of the
+   edition's labels and keeps their face: in the text's it was the one label of a sheet in the book face. (Asked for by
+   its tag, as every piece named by a part of its class is: _code.scss says why.) */
+html[data-pe] .theme-doc-markdown .MuiTypography-overline,
+html[data-pe] .theme-doc-markdown :where(span):not(:not([class*='overline_'])) { font-family: var(--pe-sans); }
+html[data-pe] .theme-doc-markdown .MuiTypography-h1,
+html[data-pe] .theme-doc-markdown .MuiTypography-h2,
+html[data-pe] .theme-doc-markdown .MuiTypography-h3,
+html[data-pe] .theme-doc-markdown .MuiTypography-h4,
+html[data-pe] .theme-doc-markdown .MuiTypography-h5,
+html[data-pe] .theme-doc-markdown .MuiTypography-h6 {
+	margin: var(--pe-h4-above) 0 var(--pe-h4-below);
+	font-family: var(--pe-head);
+	font-size: var(--pe-h4-size);
+	font-weight: 600;
+	line-height: 1.3;
+	letter-spacing: normal;
+	break-after: avoid;
+	break-inside: avoid;
+}
+html[data-pe] .theme-doc-markdown .MuiTypography-h1,
+html[data-pe] .theme-doc-markdown .MuiTypography-h2 { margin: var(--pe-h2-above) 0 var(--pe-h2-below); font-size: var(--pe-h2-size); line-height: 1.2; }
+html[data-pe] .theme-doc-markdown .MuiTypography-h3 { margin: var(--pe-h3-above) 0 var(--pe-h3-below); font-size: var(--pe-h3-size); line-height: 1.25; }
+html[data-pe] .theme-doc-markdown .MuiTypography-h5,
+html[data-pe] .theme-doc-markdown .MuiTypography-h6 { margin: var(--pe-h5-above) 0 var(--pe-h5-below); font-size: var(--pe-h5-size); }
+html[data-pe] .theme-doc-markdown .MuiTypography-h6 { font-size: var(--pe-h6-size); }

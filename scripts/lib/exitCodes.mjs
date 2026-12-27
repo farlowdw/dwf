@@ -11,6 +11,9 @@
  *      code stands when a test failed. shared:compare: red, a page did not load. shared:bump: red at
  *      the step it names: the two files stay changed, and it prints the undo. shared:join --check: a
  *      line reads FAIL, and a join would refuse. shared:new: red at the step it names, and the folder stays
+ *      shared:print-proof: a threshold was missed or a print failed, the summary line says which
+ *      shared:print-pdfs: a page failed, a PDF held a listed word and was not kept, or the run's time limit
+ *      left pages unprinted; the summary line says which
  *   4  refused: the script stopped before changing anything
  *   5  git: a git command failed, the message gives its real exit code
  *   6  shared:pull stopped at a conflict: the merge is open, and the message gives both ways out

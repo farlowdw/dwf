@@ -1,0 +1,219 @@
+/* print/_tokens.scss — the print edition's sizes and spaces, as custom properties on html[data-pe], and the
+   two token sets that change them: the text size (data-pe-size: s, m, l) and the density (data-pe-density:
+   regular, compact). A rule in another partial reads a token with var() and never forks on the size or the
+   density. The inks of the two tones are in _tones.scss.
+
+   COMPACT  Less leading and less space between blocks, tighter table cells, smaller section headings, a lower
+   cap on a picture's height, and a smaller margin at the top and the foot of the sheet (the sides stay, so the
+   column keeps its width and every fit the engine reckons by width stays as it was). The type of running text
+   and of code keeps its size: Compact never sets running text under the size's own (Small: 9pt) and never lets
+   a listing shrink under 6pt (it raises Small's floor of 5.6pt to 6pt). The title block keeps its measures,
+   since the title's height keeps the line under it clear of the QR code. The space the engine counts on is not
+   given away: the colophon's 20pt (of which it may take back 11pt) and the listing's 8pt side padding (the fit
+   of a listing's type is reckoned from it) stay.
+
+   HOW TO CHANGE IT
+     A size or a space of every edition: its value in the first rule (Medium, Regular). Only for Small or Large:
+     the rule of that size. Only for Compact: the compact rules at the end (Compact with Small or Large: the two
+     rules after it, which win over both). A new token: a line in the first rule holding the value the rule used
+     before, then var(--pe-<name>) in the rule; a token set that changes it gets a line of its own. A new text
+     size or density is a new rule here and nowhere else, and the engine mirrors it on the root.
+     Keep --pe-code-size and --pe-code-min plain lengths in pt, and the three --pe-margin-* plain lengths in in:
+     the engine reads them as numbers.
+*/
+
+html[data-pe] {
+	/* the sheet's margins: top, sides, foot. No rule here reads them: the engine does, for its @page rule (rounded
+	   so the text area is a whole number of px), its measure and the preview's sheet */
+	--pe-margin-top: 0.95in;
+	--pe-margin-side: 0.8in;
+	--pe-margin-bottom: 0.9in;
+	/* the faces: the edition's furniture and labels (sans), its listings (mono), and a classic book face of the
+	   reader's own system, for which no file is fetched: Palatino as each system names it, then the next best
+	   book faces a system has (one with lining figures before one with old-style figures: these pages are full
+	   of numbers). The first name is the slash of _type.scss, and nothing else. --pe-text is the face of the
+	   text itself and --pe-head that of its headings: the classic one, or the site's own (data-pe-face, the
+	   reader's choice) */
+	--pe-sans: 'IBM Plex Sans', -apple-system, 'Helvetica Neue', Arial, sans-serif;
+	--pe-mono: 'IBM Plex Mono', 'SF Mono', Menlo, Consolas, monospace;
+	--pe-serif: 'pe-slash', 'Palatino Linotype', Palatino, 'Book Antiqua', 'URW Palladio L', P052, 'TeX Gyre Pagella', 'Iowan Old Style', Charter, 'Bitstream Charter', 'Noto Serif', Georgia, 'Times New Roman', serif;
+	--pe-text: var(--pe-sans);
+	--pe-head: var(--pe-sans);
+	/* type: running text; a listing at its full size, the floor its type may shrink to, the size a listing too long
+	   for any readable size wraps at */
+	--pe-base: 10pt;
+	/* a formula's type, as a share of the text's; the weight of what is a little stronger than the text (the title
+	   of a dropdown, a folded row) */
+	--pe-math-size: 1.12;
+	--pe-medium: 500;
+	--pe-code-size: 8pt;
+	--pe-code-min: 6pt;
+	--pe-code-wrap: 7.2pt;
+	/* the space under a block of the text: a paragraph, a list, a quotation, a listing, a box, a card */
+	--pe-gap: 9pt;
+	/* leading: running text (and pseudocode), a quotation, a listing, a table (a listing's and a table's are also
+	   rounded to whole px per line, where they are used) */
+	--pe-leading: 1.5;
+	--pe-leading-quote: 1.52;
+	--pe-code-leading: 1.42;
+	--pe-table-leading: 1.38;
+	/* lists: under an item, under a paragraph inside an item, above a list nested in an item, above a table in an
+	   item, under an item of a list set in columns; the gaps of a grid of cards (rows, columns) */
+	--pe-item-gap: 2pt;
+	--pe-item-p-gap: 3pt;
+	--pe-sublist-gap: 1pt;
+	--pe-item-table-gap: 7pt;
+	--pe-col-item-gap: 1.6pt;
+	--pe-card-gap: 7pt 9pt;
+	/* a rule between sections (<hr>): the space above and below it */
+	--pe-rule-gap: 12pt;
+	/* headings: the page's title; each level's size, the space above and below it (level 2 also the room under its
+	   rule) */
+	--pe-title-size: 2.9em;
+	--pe-h2-size: 1.55em;
+	--pe-h2-above: 20pt;
+	--pe-h2-pad: 12pt;
+	--pe-h2-below: 8pt;
+	--pe-h3-size: 1.2em;
+	--pe-h3-above: 15pt;
+	--pe-h3-below: 6pt;
+	--pe-h4-size: 1.04em;
+	--pe-h4-above: 13pt;
+	--pe-h4-below: 5pt;
+	--pe-h5-size: 0.96em;
+	--pe-h6-size: 0.88em;
+	--pe-h5-above: 11pt;
+	--pe-h5-below: 4pt;
+	/* listings: the space above and below the code inside the frame */
+	--pe-code-pad: 6pt;
+	/* tables: the space under a table; a cell's space above and below its text and the gutter on its right; the
+	   heading row's space above; the same two in a table whose type was fitted to the sheet (in em, so they shrink
+	   with it) */
+	--pe-table-gap: 12pt;
+	--pe-cell-pad: 4.2pt;
+	--pe-cell-gutter: 10pt;
+	--pe-head-cell-pad: 5pt;
+	--pe-fit-cell-pad: 0.48em;
+	--pe-fit-cell-gutter: 0.8em;
+	/* boxes: an admonition's space above and below its text, under its label; a dropdown's space under its
+	   summary; a tab panel's space under it, under the strip of names over it; a tab's name in that strip: its type,
+	   the space between it and the line under the strip */
+	--pe-box-pad: 7pt;
+	--pe-box-head-gap: 4pt;
+	--pe-summary-gap: 5pt;
+	--pe-panel-gap: 10pt;
+	--pe-panel-label-gap: 6.75pt;
+	--pe-tab-size: 7.6pt;
+	--pe-tab-pad: 1.95pt;
+	/* a display formula and a diagram: the space above and below */
+	--pe-math-above: 9pt;
+	--pe-math-below: 11pt;
+	--pe-diagram-above: 8pt;
+	--pe-diagram-below: 12pt;
+	/* the tallest a picture or a diagram may be (a sheet's text area is 9.15in on Letter), and a frame of an
+	   animation */
+	--pe-figure-cap: 8.3in;
+	--pe-frame-cap: 3.1in;
+	/* the box of a card's QR code, at its least: the code is drawn over it, into the card's padding, and a card whose
+	   code needs more than that says how much (the engine: qr/address.js, forms/frame.js > CODE_PLACE). The numbers
+	   were read back from real PDFs: qr-sizes.test.mjs */
+	--pe-qr: 0.86in;
+	/* furniture: the contents list's space above and below, and an entry's above and below; the space above the
+	   references, and under one of their entries */
+	--pe-toc-above: 14pt;
+	--pe-toc-below: 16pt;
+	--pe-toc-pad: 2.2pt;
+	--pe-end-gap: 20pt;
+	--pe-end-item-gap: 3.5pt;
+}
+
+/* The classic face (data-pe-face, the reader's choice; options.js: the default). Its small letters are a tenth
+   lower than the site's sans at one size (4.71pt for 5.16pt at 10pt), so it is set a twentieth larger and reads
+   as large; the leadings are as much smaller, so a line of text, of a quotation and of a table is as high as in
+   the site's face and a sheet holds as many of them. The title keeps its size (a share of the text's, so the
+   share is smaller). A formula is 1.06 of the text and not 1.12: its capitals stood a tenth over this face's,
+   and its lines apart. What has the middle weight in the sans has none in a book face of two weights and would
+   print lighter than the text: it takes the next stronger.
+   (Its sizes for Small and Large, and its leadings in Compact, are after those rules, below.) */
+html[data-pe][data-pe-face='classic'] {
+	--pe-text: var(--pe-serif);
+	--pe-head: var(--pe-serif);
+	--pe-base: 10.5pt;
+	--pe-leading: 1.4286;
+	--pe-leading-quote: 1.4476;
+	--pe-table-leading: 1.3143;
+	--pe-title-size: 2.762em;
+	--pe-math-size: 1.06;
+	--pe-medium: 600;
+}
+
+/* Text size: Small and Large (Medium is the rule above). */
+
+html[data-pe][data-pe-size='s'] { --pe-base: 9pt; --pe-code-size: 7.3pt; --pe-code-min: 5.6pt; --pe-code-wrap: 6.6pt; --pe-gap: 8pt; --pe-tab-size: 7pt; }
+html[data-pe][data-pe-size='l'] { --pe-base: 11.5pt; --pe-code-size: 9.2pt; --pe-code-min: 6.8pt; --pe-code-wrap: 8.2pt; --pe-gap: 10.5pt; --pe-tab-size: 8.6pt; }
+/* (the classic face: a twentieth larger at each size; furniture/title.js repeats the share: FACE_GROWS) */
+html[data-pe][data-pe-face='classic'][data-pe-size='s'] { --pe-base: 9.45pt; }
+html[data-pe][data-pe-face='classic'][data-pe-size='l'] { --pe-base: 12.075pt; }
+
+/* The floors a formula's and a fitted table's type may shrink to (the same at every size). */
+
+html[data-pe] { --pe-math-min: 6.6pt; --pe-table-min: 6.4pt; }
+
+/* ---------------------------------------------------------------- density: Compact */
+html[data-pe][data-pe-density='compact'] {
+	--pe-margin-top: 0.8in;
+	--pe-margin-bottom: 0.75in;
+	--pe-gap: 6.5pt;
+	--pe-leading: 1.38;
+	--pe-leading-quote: 1.4;
+	--pe-code-leading: 1.32;
+	--pe-table-leading: 1.28;
+	--pe-item-gap: 1pt;
+	--pe-item-p-gap: 2pt;
+	--pe-sublist-gap: 0.5pt;
+	--pe-item-table-gap: 5pt;
+	--pe-col-item-gap: 1pt;
+	--pe-card-gap: 5pt 8pt;
+	--pe-rule-gap: 8pt;
+	--pe-h2-size: 1.4em;
+	--pe-h2-above: 14pt;
+	--pe-h2-pad: 9pt;
+	--pe-h2-below: 6pt;
+	--pe-h3-size: 1.12em;
+	--pe-h3-above: 11pt;
+	--pe-h3-below: 4pt;
+	--pe-h4-size: 1em;
+	--pe-h4-above: 10pt;
+	--pe-h4-below: 4pt;
+	--pe-h5-above: 9pt;
+	--pe-h5-below: 3pt;
+	--pe-code-pad: 4pt;
+	--pe-table-gap: 9pt;
+	--pe-cell-pad: 3pt;
+	--pe-cell-gutter: 8pt;
+	--pe-head-cell-pad: 3.6pt;
+	--pe-fit-cell-pad: 0.36em;
+	--pe-fit-cell-gutter: 0.64em;
+	--pe-box-pad: 5pt;
+	--pe-box-head-gap: 3pt;
+	--pe-summary-gap: 3pt;
+	--pe-panel-gap: 7pt;
+	--pe-panel-label-gap: 4.5pt;
+	--pe-tab-pad: 1.25pt;
+	--pe-math-above: 6pt;
+	--pe-math-below: 8pt;
+	--pe-diagram-above: 6pt;
+	--pe-diagram-below: 9pt;
+	--pe-figure-cap: 6.5in;
+	--pe-frame-cap: 2.4in;
+	--pe-toc-above: 10pt;
+	--pe-toc-below: 12pt;
+	--pe-toc-pad: 1.5pt;
+	--pe-end-gap: 14pt;
+	--pe-end-item-gap: 2.5pt;
+}
+/* (the classic face: Compact's leadings, a twentieth smaller as its type is larger) */
+html[data-pe][data-pe-face='classic'][data-pe-density='compact'] { --pe-leading: 1.3143; --pe-leading-quote: 1.3333; --pe-table-leading: 1.219; }
+/* Compact with Small or Large: the space under a block follows the text size, and Small's code keeps 6pt. */
+html[data-pe][data-pe-density='compact'][data-pe-size='s'] { --pe-gap: 6pt; --pe-code-min: 6pt; }
+html[data-pe][data-pe-density='compact'][data-pe-size='l'] { --pe-gap: 7.5pt; }

@@ -32,6 +32,7 @@
  *   HUB_SEED and SITE_SEED are the files each repository starts with. WORD_LIST is the fixture's
  *   private list: made-up words, because this file reaches public history too. PIN is the one
  *   Docusaurus version of the seeds, so a fixture site starts on the pin with no warning.
+ *   CLEARED_VARIABLE is what a script must not inherit from the run around its test.
  *   PROCESS_LIFE_MS must stay longer than any test that waits on such a process.
  */
 
@@ -52,8 +53,12 @@ function scriptPath(name) {
   return path.join(SCRIPTS_FOLDER, name);
 }
 
-/** Inherited variables that would point git or npm somewhere else. */
-const CLEARED_VARIABLE = /^(GIT_|npm_)/i;
+/**
+ * Inherited variables that would point git or npm somewhere else, and FORCE_COLOR. Node's test runner sets that one
+ * for every test file when it prints to a terminal, and a script that inherits it writes colour codes into its
+ * output although a test reads that from a pipe: a check of a line's start would pass in a log and fail in a terminal.
+ */
+const CLEARED_VARIABLE = /^(GIT_|npm_|FORCE_COLOR$)/i;
 
 export const WORD_LIST = [
   '# The fixture\'s private words.',
@@ -144,7 +149,7 @@ export function writeFiles(folder, files) {
   }
 }
 
-/** The process's variables with everything that steers git or npm taken out. */
+/** The process's variables with everything that steers git or npm, or colours a script's output, taken out. */
 function cleanEnv() {
   const kept = Object.entries(process.env).filter(([name]) => !CLEARED_VARIABLE.test(name));
   return Object.fromEntries(kept);

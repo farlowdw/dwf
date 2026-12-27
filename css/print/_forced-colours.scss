@@ -1,0 +1,26 @@
+/* print/_forced-colours.scss — the edition in a forced-colours mode (a high-contrast setting). In that mode the
+   browser draws the preview of the sheet in the system's colours, as it draws the page: every border gets one, a
+   transparent one too, and a ground made of a gradient is not drawn. So what is told by such a border or drawn as
+   such a ground needs a rule here. The options step keeps every state visible with its own forced-colour rules (in
+   the options step's stylesheet). In a PDF made with the mode emulated the text of a sheet has the edition's own
+   colours: so these rules are for the screen alone, and none of them moves a box, or the preview would have other
+   sheets than the paper. (The margins round that text came out in the system's ground, black, with these rules or
+   without. Whether a real system prints so was not seen in the lab.)
+
+   HOW TO CHANGE IT
+     A rule the sheet needs only in that mode goes here, under @media screen and (forced-colors: active), scoped to
+     html[data-pe] and kept off the options step. Its colours are the system's: CanvasText for ink, LinkText for the
+     accent, as both are made to be seen on the ground of a page (Highlight is a ground for words, and on some systems so
+     pale that a line of it is hardly seen on white). What it takes out of the browser's hands (forced-color-adjust: none)
+     it gives back to what stands inside.
+*/
+
+/* The strip over a tab's panel (_dropdowns-tabs.scss): the hairline is its ground, and a name that is not marked has a
+   transparent bar. The preview had the bar under every name, and no hairline. */
+@media screen and (forced-colors: active) {
+	html[data-pe] .pe-tabs-strip { forced-color-adjust: none; background-image: linear-gradient(CanvasText, CanvasText); color: CanvasText; }
+	html[data-pe] .pe-tab { color: inherit; }
+	html[data-pe] .pe-tab-on { border-bottom-color: LinkText; }
+	html[data-pe] .pe-tab > :not(svg),
+	html[data-pe] .pe-tabs-note { forced-color-adjust: auto; }
+}

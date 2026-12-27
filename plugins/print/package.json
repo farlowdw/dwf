@@ -1,0 +1,7 @@
+{
+	"//": "The print edition's local Docusaurus plugin (index.js): the icon on printable pages, the lists' check, the engine's lazy loading. To change it: index.js and the files its header names; this file only names the folder's entry.",
+	"name": "print",
+	"version": "0.0.0",
+	"private": true,
+	"main": "index.js"
+}

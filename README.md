@@ -33,7 +33,9 @@ prints the exact install line for anything missing.
 | `theme/Admonition/` | The admonition types beyond Docusaurus's own |
 | `theme/DocRoot/Layout/Sidebar/` | The docs sidebar's column, wrapped so that a collapse or an expand keeps the reader's place. A site takes it with its stub |
 | `components/` | Components a site reaches through a stub |
+| `components/PrintEdition/` | The print edition's React shell, with no stub: the print icon, the options step, the tone bridge, `rules.js` (which pages print) and the loader that fetches the engine |
 | `plugins/` | Docusaurus plugins a site names through the wiring: Monaco, KaTeX's stylesheet and fonts, and the PDF viewer's worker, each served from the site, and the id of each build |
+| `plugins/print/` | The print edition's plugin: a wrapper of MDXContent that draws the print icon on printable pages, the check of the print lists against the site's pages, and what it hands the browser. A site names it last in `plugins` with `printPlugin()` |
 | `lib/` | Plain browser code a site's client module imports, with no stub: `pageReload`, which reloads an open tab after a deploy. Its README says how a site starts it and how a library moves in |
 | `functions/code-runner/` | The code editor's two Netlify functions, reached through a one-line shim. Its README covers the variables and a public site |
 | `wiring/` | The lists a site's `docusaurus.config.js` would repeat |
@@ -56,6 +58,8 @@ prints the exact install line for anything missing.
 | `npm run shared:bump` | Moves this site to the pinned Docusaurus, or to `-- <version>`: install, cold build, `shared:verify`, compare. Commits `package.json` and the lock unless a step is red, then prints the undo and the line that publishes the tested build. Skips a site already there. Never pushes or deploys. `-- --help` lists the rest |
 | `npm run shared:all` | Runs `status`, `pull`, `bump` or `run <script>` on every site of this hub, and stops at the first site that is not green: a red, a list to read or a conflict. `-- --only a,b` keeps that order, `-- --skip a,b` leaves sites out, `-- --help` lists the rest |
 | `npm run shared:compare` | Read only. Compares two builds of this site over its `comparePages`, in dark and light, at desktop and phone width. `-- --before <folder>` is the old build, `-- --after <folder>` the new one, `build` by default. `-- --help` lists the rest |
+| `npm run shared:print-proof` | Read only. Prints every printable page of a build as the print edition, to PDF in headless Chrome and never to a printer, in both tones, on Letter and A4, and checks each PDF: its sheets against the edition's count, the contents numbers against the PDF's own destinations, the text on paper, shrink and overflow, and the page after leaving the edition. It also prints one page of each kind (doc, post, page) from the open options step, and that PDF must have the bookmarks and heading tags of one printed without it. Exits 3 when a threshold is missed. `-- --pages /a,/b` prints those pages, `-- --help` lists the rest. Its browser lays pages out at a display scale of 1; the count must hold on a dense screen too, so before a change to the measure goes out, run it once more with `DOCUSAURUS_SHARED_CHROME` set to a script that starts the same Chrome at a device scale factor of 2 (a switch of Chrome's own command line) |
+| `npm run shared:print-pdfs` | After the build, when the print plugin's `pdfs` option is on: prints every printable page's edition to a PDF in `build/pdf` (headless Chrome, never a printer), checks each PDF's text against the word list, and writes `build/pdf/manifest.json`. Exits 3 when a page failed or a PDF held a listed word, which is not kept. `-- --only '/docs/*'` prints those pages, `-- --help` lists the rest |
 | `npm run shared:verify` | A site's own line: every suite that proves that site. `shared:bump` and `shared:all` run it |
 
 Options go after `--`. npm keeps them otherwise, and the scripts stop and say so. Pull and push run on
@@ -402,6 +406,21 @@ It exits 0 when clean, 1 when a page shows a failure, and 2 when it could not ru
 `build/`, or one with no page. `--report-only` lists the pages and exits 0, for a site whose pages wait for a
 fix. `--root` reads another folder, and `--help` lists the flags.
 
+## Read a print report
+
+`scripts/print-report.mjs` reads the file the print edition's report tool saves and answers from it alone. It
+needs no build and loads no page.
+
+```sh
+node shared/scripts/print-report.mjs print-report-docs-intro-20261215-0907.txt
+node shared/scripts/print-report.mjs print-report-docs-intro-20261215-0907.txt --sheet 3
+```
+
+With no option it prints the page, the browser, the options that differ from the defaults, the note, the issues
+most severe first and each flagged part. `--sheet` says why a sheet ends where it does, `--block` gives one block
+with its neighbours, `--replay` prints the proof command for the same page and options, `--json` gives the
+answer as JSON and `--help` lists the flags. It exits 2 when the file is no report or lacks the sheet or block.
+
 ## Add a component
 
 1. Add its folder under `components/`, its tests, and a row in `requirements.cjs` that names them in its
@@ -430,6 +449,9 @@ component goes in that component's row instead, its suite in `suites` and its co
 Monaco's is in CodeEditor's row and the PDF worker's in PDFViewer's. A site's old copy, under its own `plugins/` or
 `src/lib/`, goes in the commit that points the site at the shared one: `test:shared` names every file left there
 that `shared/` now holds.
+
+A library that only shared code loads has no row of its own: `lib/print`, the print engine, is loaded by the print
+plugin's shell, so its suites are named in the plugin's row, with the shell's.
 
 A site that still holds its own copy of the component goes red at `shared:verify` once it pulls the component, with
 `a local copy of <name>, not a stub`. So roll such a component out site by site, never with `shared:all -- pull`:
@@ -887,6 +909,8 @@ themselves.
     "shared:bump": "node shared/scripts/bump.mjs",
     "shared:all": "node shared/scripts/all.mjs",
     "shared:compare": "node shared/scripts/compare.mjs",
+    "shared:print-proof": "node shared/scripts/print-proof.mjs",
+    "shared:print-pdfs": "node shared/scripts/print-pdfs.mjs",
     "shared:verify": "node shared/scripts/check-mui-api.mjs && npm run test:shared"
   },
   "comparePages": ["/", "/docs/intro"]
@@ -977,6 +1001,17 @@ export { default } from '@site/shared/theme/Admonition/Types';
   proves the change was taken. `shared:pull` clears that cache itself (`.docusaurus` and `node_modules/.cache`, never `build/`)
   when it brings such a change, a conflict in such a file names the clear for after its commit, and `shared:bump`
   and `shared:all` build cold.
+- `printPlugin({ words: require('./src/print/words.js') })`, from the wiring, is the last entry of `plugins`: the
+  plugin stops the build when an entry follows it or the config has `themes`, because a later theme could replace
+  its wrapper without an error. The helper hands the options over inside a function, which keeps the words out of
+  the main chunk. The site holds its words in `src/print/words.js` and four `customFields`: `printEnabled: true`,
+  `forbiddenPrintDocPaths`, `forbiddenPrintBlogPaths` and `allowedPrintPagePaths`; an entry that names no page of
+  its kind stops the build. `pdfs: true` (or `{ dir, paper, preset, options }`, checked by `lib/print/pdfs.js`, the
+  rules `shared:print-pdfs` uses) turns on the ready-made PDFs: the options step links a page's PDF when
+  `build/<dir>/manifest.json` lists it. Without the option the command makes nothing and the step asks for nothing.
+- `printPlugin({ fetchEngine: 'icon' })` fetches the print engine only when the pointer or the focus reaches the print
+  icon, and a print before that is the browser's plain print. The default, `'idle'`, fetches it when the browser is
+  idle on a printable page, so a bare Ctrl/Cmd+P gives the edition.
 - A change under `plugins/` (the code editor's Monaco plugin, the PDF viewer's worker) needs a restart of the dev
   server, not a clear: a running server keeps the old plugin, and saving `docusaurus.config.js` reloads the site but
   not the plugin. A new build takes it.

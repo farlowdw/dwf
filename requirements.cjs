@@ -74,8 +74,11 @@ const RANGES = Object.freeze({
   '@babel/preset-react': '^7.29.0',
   '@babel/traverse': '^7.29.0',
   '@docusaurus/core': '^3.10.2',
+  '@docusaurus/plugin-content-blog': '^3.10.2',
+  '@docusaurus/plugin-content-docs': '^3.10.2',
   '@docusaurus/theme-classic': '^3.10.2',
   '@docusaurus/theme-common': '^3.10.2',
+  '@docusaurus/theme-mermaid': '^3.10.2',
   '@emotion/react': '^11.14.0',
   '@emotion/styled': '^11.14.0',
   '@mdx-js/mdx': '^3.1.0',
@@ -322,12 +325,47 @@ const ENTRIES = Object.freeze([
     suites: ['lib/pageReload/__tests__'],
   },
   {
+    // The print edition: a plugin whose theme wraps MDXContent to draw the print icon on printable pages,
+    // and the engine it loads there (shared/lib/print). The helper takes the site's options, so the config
+    // holds the call with its words; the plugin itself stops the build when an entry follows it. Its theme
+    // also wraps Mermaid (the follower imports @docusaurus/theme-mermaid's own component). pdfjs-dist is
+    // not asked of a site: the plugin offers pdf.js to the engine only where the site has it.
+    name: 'print',
+    kind: KIND.plugin,
+    configText: 'printPlugin(',
+    packages: ['react', 'react-dom', '@docusaurus/theme-common', '@docusaurus/theme-mermaid', '@docusaurus/plugin-content-docs', '@docusaurus/plugin-content-blog'],
+    testPackages: JSX_TEST_PACKAGES,
+    suites: ['plugins/print/__tests__', 'components/PrintEdition/__tests__', 'lib/print/__tests__'],
+  },
+  {
     // Serves builds with the site's own serve-handler, which Docusaurus brings, and drives a browser
     // with puppeteer-core from the cache. Neither is an import: both load from their own folder.
     name: 'shared:compare',
     kind: KIND.script,
     script: 'shared:compare',
     packages: ['serve-handler'],
+    cachePackages: ['puppeteer-core'],
+    suites: [],
+  },
+  {
+    // The print edition's proof: serves a build and drives Chrome as shared:compare does. It reads each PDF
+    // with the site's own pdfjs-dist when the site has it, and says what it could not judge when not, so
+    // pdfjs-dist is not asked of a site here.
+    name: 'shared:print-proof',
+    kind: KIND.script,
+    script: 'shared:print-proof',
+    packages: ['serve-handler'],
+    cachePackages: ['puppeteer-core'],
+    suites: [],
+  },
+  {
+    // The ready-made PDFs: serves a build and drives Chrome as shared:print-proof does, loads the site's
+    // config with the site's own @docusaurus/core, and reads every PDF back with the site's pdfjs-dist
+    // before it keeps it (the word check reads its text), so pdfjs-dist is asked of a site here.
+    name: 'shared:print-pdfs',
+    kind: KIND.script,
+    script: 'shared:print-pdfs',
+    packages: ['serve-handler', '@docusaurus/core', 'pdfjs-dist'],
     cachePackages: ['puppeteer-core'],
     suites: [],
   },
@@ -341,8 +379,8 @@ const SCRIPT_SUITES = Object.freeze(['scripts/__tests__']);
 
 /** Import names Docusaurus's webpack resolves, so no package holds them. A trailing / is a prefix. */
 const BUILT_IN_IMPORTS = Object.freeze([
-  '@theme/', '@theme-original/', '@docusaurus/BrowserOnly', '@docusaurus/Translate', '@docusaurus/router',
-  '@docusaurus/useGlobalData',
+  '@theme/', '@theme-original/', '@theme-init/', '@generated/', '@docusaurus/BrowserOnly', '@docusaurus/Translate',
+  '@docusaurus/router', '@docusaurus/useGlobalData', '@docusaurus/useIsBrowser', '@docusaurus/useRouteContext',
 ]);
 
 module.exports = { ALWAYS_SUITES, BUILT_IN_IMPORTS, ENTRIES, KIND, RANGES, SCRIPT_SUITES };

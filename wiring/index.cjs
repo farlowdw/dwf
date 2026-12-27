@@ -29,6 +29,8 @@
  *   same restart applies.
  *   The build id's plugin entry: buildIdPlugin below. It takes no options. What reads the id is
  *   shared/lib/pageReload, started by a client module of the site (shared/lib/README.md).
+ *   The print edition's plugin entry: printPlugin below (shared/plugins/print), always the last entry
+ *   of a site's plugins; its options are the plugin's own. The same restart applies.
  */
 
 const { preprocessDropDownIc, rehypeDropDownIc, remarkDropDownIc } = require('../components/DropDownIC/mdx.cjs');
@@ -105,6 +107,18 @@ const BUILD_ID_PLUGIN = './shared/plugins/build-id';
  */
 const buildIdPlugin = () => BUILD_ID_PLUGIN;
 
+/** The print edition's plugin (shared/plugins/print), named the same relative way. */
+const PRINT_PLUGIN = './shared/plugins/print';
+
+/**
+ * The entry for a site's `plugins` list when its pages print: `printPlugin({ words: require(...) })`,
+ * the LAST entry of the list (the plugin stops the build otherwise). The options travel inside a
+ * function: Docusaurus copies every plugin's options into each page's main chunk as JSON, and JSON drops
+ * a function, so the words and the settings reach the browser only with the engine, on a page that
+ * prints. The plugin's header lists the options.
+ */
+const printPlugin = (options = {}) => [PRINT_PLUGIN, { options: () => options }];
+
 /** Prism's extra languages, the same 76 on every site. */
 const ADDITIONAL_LANGUAGES = [
   'apacheconf', 'applescript', 'asciidoc', 'aspnet', 'awk', 'bash', 'basic', 'c', 'clojure', 'cpp',
@@ -128,6 +142,7 @@ module.exports = {
   katexOptions,
   pdfjsWorkerPlugin,
   preprocessDropDownIc,
+  printPlugin,
   rehypeDropDownIc,
   remarkDropDownIc,
 };

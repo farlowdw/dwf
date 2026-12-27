@@ -1,0 +1,73 @@
+/* _print.scss — the print edition of a page: every rule that draws a docs page, blog post or standalone page
+   as its print edition, the same on the options step's preview and on paper. custom.scss @use's it, so every
+   site has it with no line of its own config. Every rule hangs on html[data-pe], which the print engine
+   (shared/lib/print) sets while the edition is on, and on one root attribute per option,
+   html[data-pe-<option>="<value>"]: tone, size, density, details, tabs, code, ink, video, qr, breaks, date.
+   Outside the edition no rule here matches anything.
+
+   WHERE THE RULES ARE LOADED. This file @use's only the last partial, the icon's (print/_button.scss): the
+   icon is drawn before the engine is there. Every other partial is @use'd by print-edition.scss, in the order
+   below; the engine's entry (shared/components/PrintEdition/engine.js) imports it, so its rules come in a
+   stylesheet of the engine's chunk, after every rule of the site, and a page pays for them only when the
+   engine is fetched (the print plugin keeps them out of the site's one file: index.js > NOT_LAZY_STYLES).
+
+   The partials, in the order they are read. A later rule wins a tie of weight, and some rules here win their
+   tie only by coming later, so the order below is part of the design: move a partial and look again. The
+   site's minifier does not always keep that order (it merges rules that say the same thing, and the merged rule
+   may stand where the first of them stood), so a rule that must beat another on the same element is given more
+   weight rather than a later place (as in print/_paper-forms.scss, the data grid's table).
+     print/_tokens.scss          sizes and spaces, with the token sets of the text size and the density
+     print/_tones.scss           the inks of the light and the dark sheet, and the inks the engine moves
+     print/_page.scss            what never prints, the path down to the article, margin notes, screen and paper
+     print/_pictures.scss        pictures, figures and diagrams
+     print/_type.scss            running text, links, quotations, rules between sections
+     print/_lists.scss           lists, task boxes, lists set in columns, lists of cards
+     print/_headings.scss        section headings and their numbers
+     print/_code.scss            inline code, listings, the code palette, the ink saver, pseudocode
+     print/_furniture.scss       title block, contents, addresses, references, colophon, the print date
+     print/_tables.scss          tables
+     print/_admonitions.scss     admonitions
+     print/_boxes.scss           the boxes of a site's own components: cards, frames, tinted blocks
+     print/_dropdowns-tabs.scss  dropdowns (<details> and DropDownIC) and tabs
+     print/_maths.scss           formulas
+     print/_inline.scss          what the end of a line does not take apart
+     print/_paper-forms.scss     what paper cannot hold: animations, documents, editors, videos, data grids
+     print/_components.scss      what the sites' components print as: small print, an aside behind a mark, a list of
+                                 references, the UI library's text
+     print/_landscape.scss       a wide piece on a landscape sheet
+     print/_heads.scss           the head of a table drawn in a listing, said again where the listing goes on
+     print/_firefox.scss         rules only Firefox reads
+     print/_webkit.scss          rules only WebKit reads
+     print/_forced-colours.scss  forced colours
+     print/_studio.scss          the page on screen while the options step is open
+     print/_preview.scss         the preview of the sheets inside the options step (screen only)
+     print/_button.scss          the print icon on the title line
+
+   What a stylesheet cannot say is written by the engine. An @page rule cannot hang on an attribute, so the
+   paper size, the margins, the running head and foot (where the sheet number goes, the address, the title)
+   and the dark sheet's own colour are written into a style element of the engine's for the options chosen.
+   The options step's own look (its rows and buttons) belongs to the options step's component, not here.
+
+   WHAT A SELECTOR COSTS. A browser files each rule under one thing in the last part of its selector (an id or a
+   class; else the last attribute; else the tag; else nothing) and tries the rule on every element that has that
+   thing. A page of formulas has 160 000 elements, and their style is reckoned several times while the edition is
+   set up and counted: a last part filed under nothing (`*`, `:has(> x)`, `:is(ul, ol)`) or under the attribute
+   "class" (`[class*='docRoot']`, whatever tag stands before it) costs a millisecond or two each time, matched or
+   not. So wherever it can, a selector here ends in a class, in a data-pe-* mark or in one tag:
+     a piece of the theme with a made-up class name is asked for by its tag as well, in this writing:
+       :where(div):not(:not([class*='docRoot']))   the divs whose class holds "docRoot"
+     which is filed under the tag (what stands inside :not() is not filed) and weighs what [class*='docRoot']
+     does (:where() weighs nothing). A piece that is a <span> gains nothing by it: formulas are made of spans.
+     a piece the engine makes has a class of its own; a box known by what it holds is marked by the engine.
+   __tests__/selector-cost.test.mjs (shared/lib/print) reads every partial for it.
+
+   HOW TO CHANGE IT
+     A size, a space or an ink of every edition: its token, in print/_tokens.scss or print/_tones.scss. The
+     look of one kind of content: the partial named for it above (each opens with what it holds and how to
+     change it). A new partial goes in the list above and in an @use in print-edition.scss, at the place its
+     rules need; in an @use below only if a page needs it before the engine is there (a rule that can match
+     without html[data-pe], a data-pe-* attribute or a pe- class the engine makes). A
+     fault of one browser: the partial of that browser, the fault named in the comment above the rule.
+*/
+
+@use 'print/button';

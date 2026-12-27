@@ -1,0 +1,67 @@
+/* print/_landscape.scss — a wide piece on a sheet of its own, turned landscape. The engine (measure/landscape.js)
+   wraps each piece it turns in a unit, .pe-land, holding a body, .pe-land-body, with the heading and the short text
+   that go along: every piece too wide for the portrait column when the reader asks for landscape sheets (the option
+   wide), and any piece the reader turned on its own in the preview. Nothing here matches until a piece is turned.
+
+   On paper (Chrome) the unit is set on the named page pe-land, whose @page rule the engine writes with the others
+   (furniture/running.js: the paper turned, the margins, head and foot of every sheet), with a break before and
+   after it, so the piece stands alone on its landscape sheets. The body is a container, so the type of a fitted
+   table, listing or formula (their clamps read 100cqw) follows the landscape width: a container that starts on
+   the portrait sheet before (the text itself) would keep the portrait width (proven by print). A picture or a
+   diagram is held to the room its sheet leaves under the heading (--pe-land-room, measured by the engine), in its
+   own shape. A listing or a formula the portrait column broke into lines and that fits a landscape line is set on
+   one line ([data-pe-land-fit], from the engine). The engine's measure lays the units out at the landscape size with
+   rules of its own (measure/landscape.js), and the preview shows a landscape sheet as one (preview/pager.js).
+
+   HOW TO CHANGE IT
+     The room a picture keeps when the engine could not measure it: the 6.2in below (a landscape sheet's text
+     area is 6.65in tall on Letter, 6.43in on A4). The width Firefox gives a unit: the 9.4in below (Letter's
+     landscape column, the narrower of the two papers; Firefox lays every named page out at the document's one
+     width). Keep the rules on html[data-pe] and the unit's class names: the engine's measure reads them.
+*/
+
+/* (The Firefox block stands inside the print block, not the other way round: written as @supports holding
+   @media print, the site's minifier merged its rules into the print block above, where Chrome read them too.) */
+@media print {
+	html[data-pe] .pe-land { page: pe-land; break-before: page; break-after: page; margin: 0 !important; }
+	html[data-pe] .pe-land-body { container-type: inline-size; }
+	/* A page break the author wrote right before or right after the piece, as an empty block, is the one the sheet
+	   has anyway: it goes into the unit with the piece (measure/landscape.js) and asks for no other there. Left to
+	   itself it got a blank sheet of its own. Likewise a block of which a layout has found that it prints nothing, a box
+	   that is shut ([data-pe-land-none], from the engine). */
+	html[data-pe] .pe-land-body > [data-pe-empty]:not(#pe-a),
+	html[data-pe] .pe-land-body > [data-pe-land-none]:not(#pe-a) { break-before: avoid !important; break-after: avoid !important; }
+	/* An author's rule right above what the sheet prints parts nothing there: the sheet does. (Between two landscape
+	   sheets it had a sheet to itself, and a blank one: a rule at a sheet's edge has no ink, print/_type.scss.) */
+	html[data-pe] .pe-land-body > hr:first-child,
+	html[data-pe] .pe-land-body > [data-pe-empty] + hr,
+	html[data-pe] .pe-land-body > [data-pe-land-none] + hr { display: none !important; }
+	/* A picture or a drawing stays whole on its landscape sheet, under what goes along with it. */
+	html[data-pe] .pe-land img,
+	html[data-pe] .pe-land .docusaurus-mermaid-container svg,
+	html[data-pe] .pe-land .pe-mermaid-twin svg { max-height: var(--pe-land-room, 6.2in) !important; }
+	/* A picture with a width of its own is held to the room by its width too, or it is squashed: its height alone gave
+	   way. By its shape (--pe-land-shape, its width by its height, which the engine writes on it), never wider than the
+	   sheet, or than the page lets it be (--pe-land-widest). A drawing needs none: it keeps its shape in any box. (The
+	   sheet's own 100% stands in the min() beside the page's word, not in its place: with `max-width: 100vw`, which is
+	   the screen's 1400px to a computed style, the picture was laid out wider than the sheet, and the browser shrank
+	   every sheet of the document to it: 10pt text came 6.7pt.) */
+	html[data-pe] .pe-land img { max-width: min(100%, var(--pe-land-widest, 100%), calc(var(--pe-land-room, 6.2in) * var(--pe-land-shape, 100))) !important; }
+	/* A listing's language label is a box set by position (print/_code.scss). On a landscape sheet Chrome measured
+	   such a box against the portrait sheet's width and shrank every sheet of the document to fit it (by print: 1.34
+	   on Letter, 1.50 on A4, from one listing). A listing that clips keeps its label to itself; nothing in it is
+	   cut, as its lines wrap, and the margin keeps whole the label that stands on the frame's top edge. */
+	html[data-pe] .pe-land .theme-code-block { overflow: clip !important; overflow-clip-margin: 8px; }
+	/* A listing that wraps on the portrait column and fits a landscape line keeps its lines whole there. */
+	html[data-pe][data-pe-code='fit'] .pe-land .theme-code-block[data-pe-long][data-pe-land-fit] pre code {
+		font-size: clamp(var(--pe-code-min), calc((100cqw - 10pt - var(--pe-edge, 8pt)) / var(--pe-code-em, 1)), var(--pe-code-size)) !important;
+	}
+	/* A formula broken into lines on the portrait column that fits a landscape line goes back to one line. */
+	html[data-pe] .theme-doc-markdown .pe-land .katex-display[data-pe-wide][data-pe-land-fit] > .katex {
+		white-space: nowrap;
+		font-size: min(calc((100cqw - 2pt) / var(--pe-math-em, 1)), calc(var(--pe-base) * var(--pe-math-size)));
+	}
+	@supports (-moz-appearance: none) {
+		html[data-pe] .pe-land { width: 9.4in !important; max-width: none !important; }
+	}
+}

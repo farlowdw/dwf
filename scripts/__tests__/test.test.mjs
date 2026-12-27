@@ -316,6 +316,20 @@ test('a run started inside a test still runs its files and keeps its exit code',
   assert.match(report.stdout, /always fails/);
 });
 
+test('a run prints plain lines in a terminal too, where node sets FORCE_COLOR for every test file', (t) => {
+  const before = process.env.FORCE_COLOR;
+  t.after(() => {
+    if (before === undefined) delete process.env.FORCE_COLOR;
+    else process.env.FORCE_COLOR = before;
+  });
+  process.env.FORCE_COLOR = '1';
+  const { fixture, site } = siteWith(t);
+  const report = run(fixture, site);
+  assert.equal(report.status, EXIT.OK, report.output);
+  assert.match(report.stdout, /^✔ always runs/m);
+  assert.ok(!report.output.includes('\u001b['), `colour codes in:\n${report.output}`);
+});
+
 /** A test that waits for a file that never comes, as the one that once held a run for seven hours did. */
 const hanging = (name) => `import fs from 'node:fs';\nimport test from 'node:test';\ntest('${name}', async () => {\n  while (!fs.existsSync('/never/there')) await new Promise((resolve) => { setTimeout(resolve, 50); });\n});\n`;
 

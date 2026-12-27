@@ -1,0 +1,252 @@
+/* print/_tables.scss — tables: as wide as what they hold, rules that print once (each rule belongs to one
+   cell), a heading row that repeats on each sheet and never stands alone, cuts only between rows that can part
+   (the engine tells which: measure/rows.js), whole-pixel row pitch, the width shared anew where the browser
+   starves a column (fit/columns.js), and a table too wide for the column fitted to it (its type shrinks to a
+   floor, then long words break).
+
+   HOW TO CHANGE IT
+     The cells' spaces: --pe-cell-pad, --pe-cell-gutter, --pe-head-cell-pad and the --pe-fit-cell-* pair; the
+     leading: --pe-table-leading; between two items or paragraphs in a cell: --pe-item-gap, --pe-item-p-gap; the space
+     under a table: --pe-table-gap; the floor of fitted type: --pe-table-min (_tokens.scss). The 2pt clear border on top
+     and the rule widths are what Chrome needs to print each rule once (the comments say why): change them only with a
+     PDF to look at. A selector ends in one tag (... > td, ... > th): one that ends in :is(td, th) the browser tries on
+     every element of the page, 1.4ms for each such selector when a page of 160 000 elements is dressed.
+     (`:where([style])` before a choice of styles says the same to it: only elements with a style of their own are tried.)
+*/
+
+html[data-pe] .theme-doc-markdown table {
+	display: table !important;
+	/* As wide as what it holds, up to the column, as on screen and in a well-made book: stretched to the full
+	   column, a narrow table spread its slack over its columns and left a figure and the words after it 7pt apart
+	   with wide empty gaps elsewhere in the row. */
+	width: auto !important;
+	overflow: visible !important;
+	/* Each rule belongs to one cell (separate, no spacing). With collapsed borders Chrome draws the hairline shared
+	   by the last row of one sheet and the first row of the next a second time, over the ink rule of the heading
+	   row it repeats there, and halves the last hairline of a sheet. */
+	border-collapse: separate !important;
+	border-spacing: 0 !important;
+	border: 0 !important;
+	margin: 2pt 0 var(--pe-table-gap) !important;
+	/* The top rule must travel with the table. A table pushed to the next sheet starts exactly at that sheet's top
+	   edge, and Chrome paints a rule lying on that edge into the foot of the sheet before as well (a short black
+	   line above the footer). A clear 2pt border keeps the ink off the edge; the margin gives the 2pt back, so
+	   the rule stands where it stood after any block with a margin of 2pt or more (Chrome drops the margin at a
+	   sheet's top, not the border; where it does not drop it either: [data-pe-clear], below). Cloned on every piece
+	   of a broken table, for the heading row it repeats. */
+	margin-top: -2pt !important;
+	border-top: 2pt solid transparent !important;
+	-webkit-box-decoration-break: clone;
+	box-decoration-break: clone;
+	font-size: 0.88em !important;
+	/* Figures of one width, so that the numbers of a column stand under each other: the site's sans has them so,
+	   Palatino has them so on one system and not on the next (Windows's "1" is 0.36em wide and its "4" 0.48em: two
+	   prices in one column stood 1.2pt apart at their points). */
+	font-variant-numeric: lining-nums tabular-nums;
+	/* A whole number of pixels to a line (the second declaration, where the browser knows round()), and whole
+	   paddings and rules below: Chrome sets each row on a whole pixel, so a row of 28.39px printed 28 or 29px
+	   apart, an uneven pitch down a long table. */
+	line-height: var(--pe-table-leading);
+	line-height: round(nearest, calc(var(--pe-table-leading) * 1em), 1px);
+}
+/* Behind a break that is asked for (an author's, the one before or after a landscape sheet) and in a box that has
+   its margins to itself (a landscape sheet's body, a cell of a grid) Chrome keeps that margin at a sheet's top: the
+   table stood 2pt above the edge with its rule on it, and the black line was back at the foot of the sheet before.
+   No selector tells such a table; the layout does, and the engine marks it (measure/heads.js). */
+html[data-pe] .theme-doc-markdown table[data-pe-clear] { margin-top: 0 !important; }
+html[data-pe] .theme-doc-markdown table thead { display: table-header-group; background: none !important; break-after: avoid; }
+html[data-pe] .theme-doc-markdown table tr { background: none !important; border: 0 !important; break-inside: avoid; }
+/* A table is cut between two rows, and its heading row repeats on the next sheet. Which rows must not part (the
+   row that opens a group and the next one, a short first or last row and its neighbour), and which row is so tall
+   that it may be cut inside, the engine reads and marks (measure/rows.js): a stylesheet knows no heights. */
+html[data-pe] .theme-doc-markdown table tr[data-pe-row~='next'] { break-after: avoid; }
+/* A tall row is cut only where ten of its lines fit at the foot of the one sheet and three are left for the next (a
+   row of 18 lines cut after its first seven read worse than the gap of 17% it filled). Each cell is cut for
+   itself, and keeps its space above and below on both sheets; not in the last row, whose closing rule would print at
+   the cut too. */
+html[data-pe] .theme-doc-markdown table tr[data-pe-row~='cut'] { break-inside: auto; }
+html[data-pe] .theme-doc-markdown table tr[data-pe-row~='cut'] > td,
+html[data-pe] .theme-doc-markdown table tr[data-pe-row~='cut'] > th,
+html[data-pe] .theme-doc-markdown table tr[data-pe-row~='cut'] p,
+html[data-pe] .theme-doc-markdown table tr[data-pe-row~='cut'] li { orphans: 10; widows: 3; }
+html[data-pe] .theme-doc-markdown table tr[data-pe-row~='cut']:not(:is(:last-child, [data-pe-last])) > td,
+html[data-pe] .theme-doc-markdown table tr[data-pe-row~='cut']:not(:is(:last-child, [data-pe-last])) > th { -webkit-box-decoration-break: clone; box-decoration-break: clone; }
+/* A <br> that stands between the rows (left after the last row of a table written in JSX) is no row: the browser
+   gives it one of its own, 16px high, under the closing rule. */
+html[data-pe] .theme-doc-markdown :is(table, thead, tbody, tfoot, tr) > br { display: none !important; }
+html[data-pe] .theme-doc-markdown table th,
+html[data-pe] .theme-doc-markdown table td {
+	border: 0 !important;
+	/* Rule widths that exist on paper: Chrome sets a border to whole pixels (0.75pt), so 0.5pt and 1pt both
+	   printed as 0.75pt. The row hairline is the thinnest there is and lightest by its colour; the heading rule is
+	   as thin in ink; the rules above and below the table are 1.5pt. */
+	border-bottom: 0.75pt solid var(--pe-hair) !important;
+	/* The right padding is the gutter between columns: the table is no wider than its content, so no slack
+	   widens it (the screen has 24px). */
+	padding: var(--pe-cell-pad) var(--pe-cell-gutter) var(--pe-cell-pad) 0 !important;
+	padding-block: round(nearest, var(--pe-cell-pad), 0.5px) !important;
+	vertical-align: top;
+	/* As in the running text (_type.scss): the last line is not one short word or sign where the line above can spare
+	   another ("... converted to seconds since Year", and under it a "0", on /docs/references/mysql). No cell takes a
+	   line more for it, so the widths chosen by their lines (fit/columns.js) hold. (How the lines are broken, not that
+	   they are: `text-wrap` says both, and broke a cell that a class of its author's keeps on one line.) */
+	text-wrap-style: pretty;
+	color: var(--pe-ink) !important;
+}
+/* What is kept on one line wraps all the same where its table would run out of the column for it (the engine measures
+   that: fit/tables.js). */
+html[data-pe] .theme-doc-markdown table[data-pe-rewrap] th,
+html[data-pe] .theme-doc-markdown table[data-pe-rewrap] td { text-wrap: pretty !important; }
+/* No ground under the words of a table. A cell with nothing in it but its own colour is a swatch (fit/tables.js,
+   swatches): it is printed, clear of the rules and of the next column. */
+html[data-pe] .theme-doc-markdown table th,
+html[data-pe] .theme-doc-markdown table td:not([data-pe-swatch]) { background: none !important; }
+html[data-pe] .theme-doc-markdown table td[data-pe-swatch] { background-clip: content-box !important; min-width: 2.4em; }
+/* A list or a paragraph in a cell is set as the cell's own text is, in the table's leading, with a small space between
+   two of them; and the last thing in a cell, a listing too, has nothing under it, for the cell has its own space there.
+   In the leading and with the gap of the running text a list left 20px empty under it where every other row had 7, and
+   its lines stood wider apart than the cell's own (/docs/software-engineering/sql/query-execution-order, section 6). */
+html[data-pe] .theme-doc-markdown table p,
+html[data-pe] .theme-doc-markdown table li { line-height: inherit; text-wrap: inherit; }
+html[data-pe] .theme-doc-markdown table :is(td, th) > p,
+html[data-pe] .theme-doc-markdown table :is(td, th) > ul,
+html[data-pe] .theme-doc-markdown table :is(td, th) > ol { margin: 0 0 var(--pe-item-p-gap) !important; }
+html[data-pe] .theme-doc-markdown table :is(td, th) > ul:not(:first-child),
+html[data-pe] .theme-doc-markdown table :is(td, th) > ol:not(:first-child) { margin-top: var(--pe-item-gap) !important; }
+html[data-pe] .theme-doc-markdown table :is(td, th) > p:last-child:not([data-pe-words~='under']),
+html[data-pe] .theme-doc-markdown table :is(td, th) > ul:last-child:not([data-pe-words~='under']),
+html[data-pe] .theme-doc-markdown table :is(td, th) > ol:last-child:not([data-pe-words~='under']),
+html[data-pe] .theme-doc-markdown table :is(td, th) > pre:last-child:not([data-pe-words~='under']),
+html[data-pe] .theme-doc-markdown table :is(td, th) > .theme-code-block:last-child:not([data-pe-words~='under']),
+html[data-pe] .theme-doc-markdown table li:last-child,
+html[data-pe] .theme-doc-markdown table li > p:last-child { margin-bottom: 0 !important; }
+/* Bare words are no child: where they stand over the first block of a cell or under its last one, the engine says so
+   (fit/tables.js, markWords), and the block keeps the space it has beside an element. */
+html[data-pe] .theme-doc-markdown table [data-pe-words~='over'] { margin-top: var(--pe-item-p-gap) !important; }
+html[data-pe] .theme-doc-markdown table ul[data-pe-words~='over'],
+html[data-pe] .theme-doc-markdown table ol[data-pe-words~='over'] { margin-top: var(--pe-item-gap) !important; }
+/* (The mark named twice, for its weight: the rule that takes the space from under a listing which ends a cell
+   (_code.scss) weighs what one mark weighs and stood later in a built site, where the words then stood 2pt under
+   the listing.) */
+html[data-pe] .theme-doc-markdown table pre[data-pe-words~='under'][data-pe-words],
+html[data-pe] .theme-doc-markdown table .theme-code-block[data-pe-words~='under'][data-pe-words] { margin-bottom: var(--pe-gap) !important; }
+/* A piece of code in a line of a cell takes no more height than its letters, so the lines of a cell are evenly apart
+   whatever they hold: with the leading of the running text it pushed the next line 1px down where the table's is tighter
+   (the compact edition, small type), and with one of 1.2 still did in the odd sizes of a table fitted to its sheet. One
+   that has lines of its own (a command on three lines, set as a block; the engine marks it: fit/tables.js) has a
+   listing's: with none they were printed on top of each other. A formula in a cell has none, and what it lays over a sign
+   keeps the one it is placed by (_maths.scss, for cells and quotations alike). The lines of the running text have room
+   for both. */
+html[data-pe] .theme-doc-markdown table :not(pre) > code { line-height: 1; }
+html[data-pe] .theme-doc-markdown table code[data-pe-block] {
+	line-height: var(--pe-code-leading);
+	line-height: round(nearest, calc(var(--pe-code-leading) * 1em), 1px);
+}
+html[data-pe] .theme-doc-markdown table thead th {
+	border-top: 1.5pt solid var(--pe-ink) !important;
+	border-bottom: 0.75pt solid var(--pe-ink) !important;
+	padding-top: var(--pe-head-cell-pad) !important;
+	padding-top: round(nearest, var(--pe-head-cell-pad), 0.5px) !important;
+	font-size: 0.86em;
+	line-height: var(--pe-table-leading);
+	line-height: round(nearest, calc(var(--pe-table-leading) * 1em), 1px);
+	font-weight: 600;
+	letter-spacing: 0.03em;
+	color: var(--pe-ink-2) !important;
+	vertical-align: bottom;
+	text-align: left;
+}
+html[data-pe] .theme-doc-markdown table tbody tr:last-child td,
+html[data-pe] .theme-doc-markdown table tbody tr:last-child th { border-bottom: 1.5pt solid var(--pe-ink) !important; }
+/* A table written in JSX has its rows straight under <table> (React adds no <tbody>), sometimes with a stray <br>
+   after the last one: it closes and opens the same. */
+html[data-pe] .theme-doc-markdown table > tr:last-of-type > td,
+html[data-pe] .theme-doc-markdown table > tr:last-of-type > th { border-bottom: 1.5pt solid var(--pe-ink) !important; }
+/* A cell whose rows run to the end of the table (a rowspan) closes the table too. */
+html[data-pe] .theme-doc-markdown table tbody td[data-pe-last],
+html[data-pe] .theme-doc-markdown table tbody th[data-pe-last] { border-bottom: 1.5pt solid var(--pe-ink) !important; }
+/* A row with nothing in any cell (fit/tables.js, settleEmptyRows): at a table's two ends it is left out, and the row that
+   is then the first or the last opens or closes the table, the heading row too where it is all there is. Between two
+   groups it is the space that parts them: it has no rule of its own (two hairlines 11px apart read as one drawn twice),
+   and never opens a sheet. */
+html[data-pe] .theme-doc-markdown table tr[data-pe-last] > td,
+html[data-pe] .theme-doc-markdown table tr[data-pe-last] > th { border-bottom: 1.5pt solid var(--pe-ink) !important; }
+html[data-pe] .theme-doc-markdown table tr[data-pe-first] > td,
+html[data-pe] .theme-doc-markdown table tr[data-pe-first] > th { border-top: 1.5pt solid var(--pe-ink) !important; }
+html[data-pe] .theme-doc-markdown table tr[data-pe-gap] { break-before: avoid; }
+html[data-pe] .theme-doc-markdown table tr[data-pe-gap] > td,
+html[data-pe] .theme-doc-markdown table tr[data-pe-gap] > th { border-bottom-color: transparent !important; }
+/* Where nothing of a table is printed but its caption (its rows are still to come), that is a line of text: a caption is
+   broken to the width of its table, and this one has none. */
+html[data-pe] .theme-doc-markdown table[data-pe-titled],
+html[data-pe] .theme-doc-markdown table[data-pe-titled] > caption { display: block !important; text-align: start; }
+/* A rank of a board with nothing on it (fit/tables.js, isBoard) is as high as the others: a line of the board's type. */
+html[data-pe] .theme-doc-markdown table tr[data-pe-rank] > td::before,
+html[data-pe] .theme-doc-markdown table tr[data-pe-rank] > th::before { content: '\a0'; }
+/* A table to be filled in by hand (fit/tables.js, toFillIn; its columns: fit/columns.js): its rows are as high in the
+   compact edition, and in small type, as they are in the regular one. That is 7.4mm, and the lines of ruled paper stand
+   7.1 to 8.7mm apart. (JSX leaves the rows straight under the table.) */
+html[data-pe] .theme-doc-markdown table[data-pe-form] > tbody > tr > td,
+html[data-pe] .theme-doc-markdown table[data-pe-form] > tr > td { height: 21pt; vertical-align: middle; }
+/* Inside a tinted box the pale hairline between rows is lost against the tint (measured 1.2 to 1): a step stronger. */
+html[data-pe] .theme-admonition table tbody tr:not(:is(:last-child, [data-pe-last], [data-pe-gap])) > td,
+html[data-pe] .theme-admonition table tbody tr:not(:is(:last-child, [data-pe-last], [data-pe-gap])) > th { border-bottom-color: var(--pe-hair-2) !important; }
+/* The table's text ends where its rules end: the last column has no padding on the right, as the first has none
+   on the left. A heading that spans columns is centred over them, as on screen. */
+html[data-pe] .theme-doc-markdown table th:last-child,
+html[data-pe] .theme-doc-markdown table td:last-child { padding-right: 0 !important; }
+html[data-pe] .theme-doc-markdown table thead th[colspan]:not([colspan='1']) { text-align: center; }
+/* A right-aligned column (Markdown writes the alignment as an inline style) meets the next column flush, with
+   no ragged edge to open the gap: the next cell takes a gutter of its own. A heading takes the same one, counted in
+   its smaller type (0.86em, above): in its own em it began 1px left of the cells under it. */
+html[data-pe] .theme-doc-markdown table :is(th, td):is([style*='text-align:right'], [style*='text-align: right']) + th,
+html[data-pe] .theme-doc-markdown table :is(th, td):is([style*='text-align:right'], [style*='text-align: right']) + td { padding-left: 0.6em !important; }
+html[data-pe] .theme-doc-markdown table thead :is(th, td):is([style*='text-align:right'], [style*='text-align: right']) + th { padding-left: calc(0.6em / 0.86) !important; }
+/* No heading row on paper (none in the markup, or an empty one, which the engine marks and which is left
+   out): the top rule moves to the first row. (A :has() inside a :has() is not CSS: the browser drops such a rule
+   whole, which is how this one was once lost: ask the browser CSS.supports('selector(...)') of a new one.) */
+html[data-pe] .theme-doc-markdown table[data-pe-nohead] > thead { display: none !important; }
+html[data-pe] .theme-doc-markdown table[data-pe-nohead] > tbody > tr:first-child > td,
+html[data-pe] .theme-doc-markdown table[data-pe-nohead] > tbody > tr:first-child > th,
+html[data-pe] .theme-doc-markdown table:not(:has(> thead)) > tbody > tr:first-child > td,
+html[data-pe] .theme-doc-markdown table:not(:has(> thead)) > tbody > tr:first-child > th,
+html[data-pe] .theme-doc-markdown table:not(:has(> thead)) > tr:first-of-type > td,
+html[data-pe] .theme-doc-markdown table:not(:has(> thead)) > tr:first-of-type > th { border-top: 1.5pt solid var(--pe-ink) !important; }
+/* A width given to a cell's content for the screen (a div of 300px inside a heading cell, to hold a column open)
+   is released on paper, where the columns share the sheet by what they hold. Not that of an empty box with a ground: a
+   swatch, or the bar of a chart, is nothing without it. */
+html[data-pe] .theme-doc-markdown table :is(th, td) :where([style]):is([style^='width:'], [style*=';width:'], [style*=' width:'], [style^='min-width:'], [style*=';min-width:'], [style*=' min-width:']):not(:is(.katex *, svg, svg *, img, :where(:empty[style*='background']), [data-pe-gen] *)) { width: auto !important; min-width: 0 !important; max-width: none !important; }
+/* A table that cannot fit with every word whole shrinks its type to the sheet, as code does (--pe-table-em, what
+   of its narrowest width grows with the type, and --pe-table-fixed, what does not, come from the engine;
+   the padding is in em so the whole table scales). Too wide even then: the cells with one very long unbroken
+   run may break inside it, and as a last resort every cell may (the engine, bringIn). */
+html[data-pe] [data-pe-box] { container-type: inline-size; }
+html[data-pe] .theme-doc-markdown table[data-pe-fit] {
+	font-size: clamp(var(--pe-table-min), calc((100cqw - 1pt - var(--pe-table-fixed, 0px)) / var(--pe-table-em, 1)), calc(var(--pe-base) * 0.88)) !important;
+}
+html[data-pe] .theme-doc-markdown table[data-pe-fit] th,
+html[data-pe] .theme-doc-markdown table[data-pe-fit] td { padding: var(--pe-fit-cell-pad) var(--pe-fit-cell-gutter) var(--pe-fit-cell-pad) 0 !important; padding-block: round(nearest, var(--pe-fit-cell-pad), 0.5px) !important; }
+/* Its text ends where its rules end too (above): the gutter this gave its last column stood empty at the edge of the one
+   kind of table that has no room to give away. */
+html[data-pe] .theme-doc-markdown table[data-pe-fit] th:last-child,
+html[data-pe] .theme-doc-markdown table[data-pe-fit] td:last-child { padding-right: 0 !important; }
+html[data-pe] .theme-doc-markdown table [data-pe-break],
+html[data-pe] .theme-doc-markdown table [data-pe-break] * { overflow-wrap: anywhere !important; }
+/* The line under a data grid's table that says how many of its rows are printed (forms/grid.js, a <div>): a note, set
+   smaller than the rows and with a space over it. The rule for it beside the grid's other rules (_paper-forms.scss) asks for a
+   <p>, which it was before: it reached nothing, and the line stood on the table's closing rule in type larger than the
+   rows'. (Written with the text's own weight, so that no rule for a paragraph or a box of the text takes it over.) */
+/* The QR code of the card below may rise into this line's right end, which is kept clear for it, and into the space over
+   it: the engine reckons with the height of both (forms/frame.js > NOTED_GRID_PLACE; qr-sizes.test.mjs holds them alike). */
+html[data-pe] .theme-doc-markdown .pe-grid-more { margin: 4pt 0 0 !important; font: 400 7.6pt/1.4 var(--pe-sans); color: var(--pe-ink-2); padding-right: 1.3in; }
+/* The widths the engine chose where the browser's own starve a column (fit/columns.js, each column's share on its
+   <col>). No column is narrower than its longest word; a piece of code wider than its column is cut (the rule of
+   inline code, _code.scss), at its joints where it has any. A landscape sheet is wider than the column they were
+   chosen for: there the browser shares the width again and the code stays whole. Not in a table to be filled in: the
+   browser shares by what is printed in the columns, and gave the pen 107px of a landscape sheet and labels of 185px the
+   other 796. The shares that were chosen for the pen are right on any sheet. */
+html[data-pe] .theme-doc-markdown table[data-pe-widths][data-pe-form],
+html[data-pe] .theme-doc-markdown table[data-pe-widths]:not(.pe-land *) { table-layout: fixed !important; width: min(100%, var(--pe-table-width, 100%)) !important; }
+html[data-pe] .theme-doc-markdown table[data-pe-widths][data-pe-form] > .pe-widths > col,
+html[data-pe] .theme-doc-markdown table[data-pe-widths]:not(.pe-land *) > .pe-widths > col { width: var(--pe-col); }
+html[data-pe] .pe-land table:not([data-pe-form]) .pe-joint { display: none; }

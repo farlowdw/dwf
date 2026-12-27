@@ -1,0 +1,80 @@
+/* print/_maths.scss — formulas (KaTeX): a display formula is one piece with its own space above and below; an
+   inline formula never sticks out of the column, and what touches it (a comma, a bracket) stays on its line; one
+   too wide for the sheet shrinks to it down to a floor, then breaks where KaTeX allows, and as a last resort
+   shrinks with no floor. A formula's second copy, in MathML, is not laid out at all.
+
+   HOW TO CHANGE IT
+     The space around a display formula: --pe-math-above and -below; the floor: --pe-math-min; a formula's size
+     beside the text: --pe-math-size, by the face (_tokens.scss; measure/landscape.js reads it too). A formula's
+     width in em comes from the engine (--pe-math-em, --pe-math-piece-em).
+*/
+
+html[data-pe] .theme-doc-markdown .katex-display { margin: var(--pe-math-above) 0 var(--pe-math-below) !important; overflow: visible !important; break-inside: avoid; }
+html[data-pe] .theme-doc-markdown .katex-display > .katex { overflow: visible !important; }
+/* A formula has the ink of the words it stands among: a quotation is set in the second ink, and the formulas in it
+   stood out in the first as if they were bold (/blog/2026/01/19/2026/excerpts-from-polya). */
+html[data-pe] .theme-doc-markdown .katex { font-size: calc(var(--pe-math-size) * 1em); color: inherit; }
+/* KaTeX writes every formula twice: as the boxes that are drawn, and as MathML for a screen reader, which the
+   screen clips to nothing. Paper gets nothing from the second: without it the PDF has the same words at the same
+   places and the same tags. But it was a quarter of a page of formulas (42 000 of 160 000 elements), styled and
+   laid out each time the page was: without it enter takes 0.6 s for 0.8, the count 1.75 s for 2.1, and the PDF
+   itself 2.8 s for 3.9. */
+html[data-pe] .theme-doc-markdown .katex-mathml { display: none; }
+/* KaTeX's stacked parts (.vlist-t2: a power, an index) end in an empty 2px cell (.vlist-s) taken back by a -2px
+   margin: an inline formula that ends a line sticks 2px past the column, and Chrome prints every sheet smaller for
+   it (x1.0014 to x1.003 on pages with many formulas). The cell keeps its content and its place in the row, at no
+   width: the formula's width and look are the same, and nothing sticks out, in every browser. */
+html[data-pe] .theme-doc-markdown .katex .vlist-s { width: 0; min-width: 0; }
+html[data-pe] .theme-doc-markdown .katex .vlist-t2 { margin-right: 0; }
+/* KaTeX draws a formula as boxes (.base, inline-block), and a browser breaks a line before and after a box
+   whatever stands beside it: the comma or the full stop after a formula stood alone at the start of the next line
+   (62 of them on 29 pages). So the last box of a formula in running text is set as text: the rules of a line's end
+   hold after it, its inside still does not break, and the lines are as high as they were. What opens before a
+   formula is held to it by the engine, in a span that does not break (fit/maths.js). */
+html[data-pe] .theme-doc-markdown :not(.katex-display) > .katex > .katex-html > .base:last-child { display: inline; }
+html[data-pe] .theme-doc-markdown .pe-nobr { white-space: nowrap; }
+/* A formula in a cell or a quotation asks for the room its own signs take, and no more. KaTeX sets each of its boxes with
+   a line height of 1.2, which is 1.34em of the text beside it: more than those have from line to line. So a line with a
+   formula stood up to 2pt lower than its neighbours in the cells of /docs/noteworthy-books/bctci/triggers. Without a line
+   height the boxes ask for nothing, and what KaTeX measured does: its struts, as high and as deep as the signs of each
+   piece, which still make room for a fraction or a root. No sign moves: every box keeps its foot on the line.
+   Not yet in a heading, in the contents or in the running text, whose lines are uneven for the same reason: by up to 5px
+   of 25 in a heading, by 1.5px in the contents and, in Compact, in the text. Evened they are shorter and the sheets end
+   elsewhere: on five pages a picture then left the foot of a sheet emptier, once more than a third of it. To even them
+   too: h1 to h6 and .pe-toc in the :is() of both rules (no :is() at all for the running text), and a look at every foot. */
+html[data-pe] .theme-doc-markdown :is(table, blockquote) .katex:not(.katex-display *) { line-height: 0; }
+/* There every box is set as text, as the last one is everywhere. A box with a line of its own is put on a whole pixel of
+   the sheet by its top, and with no line height that top is its strut's: as high over the line as the signs of its piece
+   are, for each piece another part of a pixel. So the pieces of one formula were rounded apart, and stood up to 1px over or
+   under each other on paper (42 places in the tables of /docs/noteworthy-books/bctci/highlights; a script that asks the
+   page for its boxes finds them even). As text they stand on the line of the cell and are rounded with it, all alike. */
+html[data-pe] .theme-doc-markdown :is(table, blockquote) .katex:not(.katex-display *) > .katex-html > .base { display: inline; }
+/* The one part of KaTeX's that is placed by a line height hangs from the top of a line: what is drawn over its
+   neighbour (.vbox: the stroke of a \neq, a \mathrlap). It keeps its line, and takes no room for it. */
+html[data-pe] .theme-doc-markdown :is(table, blockquote) .katex:not(.katex-display *) .vbox { line-height: 1.2; margin-block: -0.3em; }
+/* A formula whose ink overhangs its box on the left (a centred \mathclap under a sum) is given that room as a
+   margin (--pe-math-hang, em, from the engine): at the start of a line the sheet's edge clipped it. */
+html[data-pe] .theme-doc-markdown .katex[data-pe-hang] { margin-left: calc(var(--pe-math-hang, 0) * 1em); }
+/* A numbered formula's number. KaTeX counts them with a counter the page sets on <body>, and what the edition
+   makes a query container (a wide formula, a listing, what a fitted table stands in: the whole text, for a table
+   written straight into the page) keeps its counters to itself: every number in it read (1). The engine counts
+   the numbers that print and gives each its place (fit/equation-numbers.js); written from that, nothing counts. */
+html[data-pe] .katex .eqn-num[data-pe-eqn]::before { counter-increment: none; content: '(' attr(data-pe-eqn) ')'; }
+/* A display formula cannot wrap. One that could be wider than the sheet carries its width in em (--pe-math-em,
+   from the engine) and shrinks to whatever width the paper gives, down to a floor, as code does. */
+html[data-pe] .theme-doc-markdown .katex-display[data-pe-wide] { container-type: inline-size; }
+html[data-pe] .theme-doc-markdown .katex-display[data-pe-wide] > .katex {
+	font-size: clamp(var(--pe-math-min), calc((100cqw - 2pt) / var(--pe-math-em, 1)), calc(var(--pe-base) * var(--pe-math-size)));
+}
+/* One that would have to shrink past comfort to stay on one line is broken instead, where KaTeX allows it (after
+   a relation or an operator at the top level), at the size its widest unbreakable piece permits. */
+html[data-pe] .theme-doc-markdown .katex-display[data-pe-wide][data-pe-wrap] > .katex {
+	white-space: normal;
+	font-size: clamp(var(--pe-math-min), calc((100cqw - 2pt) / var(--pe-math-piece-em, 1)), calc(var(--pe-base) * var(--pe-math-size)));
+}
+html[data-pe] .theme-doc-markdown .katex-display[data-pe-wrap] > .katex > .katex-html > .base { margin: 0.22em 0; }
+/* The last resort, for one piece wider than the sheet at the smallest size: no floor. It is small, but nothing
+   is cut and nothing else on the sheet shrinks; the proof names the formula. */
+html[data-pe] .theme-doc-markdown .katex-display[data-pe-wide][data-pe-tight] > .katex {
+	font-size: min(calc((100cqw - 2pt) / var(--pe-math-piece-em, 1)), calc(var(--pe-base) * var(--pe-math-size)));
+}

@@ -1,0 +1,11 @@
+/* print/_webkit.scss — rules that only WebKit (Safari) would read. There are none: no WebKit fault the lab
+   saw is one a stylesheet can mend. Safari paints no @page background, so the dark sheet's margins print white
+   there; iOS reports the end of printing early (the engine waits for it); KaTeX's hidden parts measure wider in
+   WebKit, which the engine's measure allows for. No PDF was made in WebKit and Safari's own print was not tried.
+   (One rule elsewhere is meant for WebKit: summary::-webkit-details-marker, a rule Chrome 156 drops. It stays
+   in _dropdowns-tabs.scss beside the ::marker rule it pairs with.)
+
+   HOW TO CHANGE IT
+     A new WebKit fault a rule can mend goes here, under a feature query that only WebKit passes, with a comment
+     that names the fault and how it was seen.
+*/

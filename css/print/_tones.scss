@@ -1,0 +1,112 @@
+/* print/_tones.scss — the inks of the print edition: the light sheet (the first rule) and the dark sheet
+   (data-pe-tone="dark"), each a set of custom properties every other partial takes its colours from; then the
+   few things the dark sheet changes beyond its inks, and the inks the engine moves where an author's own colour
+   would not show on the sheet. Colours print as designed, from the root down (print-color-adjust: exact).
+
+   Rules that differ on the dark sheet and live with their content: a listing's lines taken back from the
+   shared stylesheet's economy, and a listing's frame inside a box (_code.scss); the tick of a task box
+   (_lists.scss); a picture with one file per colour mode (_pictures.scss).
+
+   HOW TO CHANGE IT
+     A colour of the light sheet: its token in the first rule; of the dark sheet: the same token in the dark
+     rule. A new ink: a token in both rules (the dark one may stay out only if the light value serves on a dark
+     ground), then var(--pe-<name>) in the rule that paints with it. A third tone would be one more rule of
+     tokens on html[data-pe][data-pe-tone='<name>'], and an @page background from the engine.
+*/
+
+/* ---------------------------------------------------------------- the light sheet */
+html[data-pe] {
+	/* Colours print as designed, from the root down: the page's margin boxes (running head and foot) take this
+	   from the root, not from the article. Without it, and with "Background graphics" off in the dialog, Chrome
+	   darkens pale text: the quiet grey of the running head printed near-black (measured: #6b7280 as #24272c). */
+	print-color-adjust: exact;
+	-webkit-print-color-adjust: exact;
+	--pe-ink: #14161a;
+	--pe-ink-2: #3a404a;
+	--pe-ink-3: #6b7280;
+	--pe-hair: #d7dbe2;
+	--pe-hair-2: #b9bfc9;
+	--pe-wash: #f5f6f8;
+	--pe-accent: #0a6aa1;
+	/* surfaces: the sheet itself, a card that sits on it, a listing's fill, the tint behind inline code */
+	--pe-sheet: #fff;
+	--pe-plate: #fff;
+	--pe-code-bg: #fbfbfc;
+	--pe-chip: #eff1f4;
+	--pe-label: #7c8491;
+	/* marked lines of a listing: fill, bar, sign */
+	--pe-band: #fff3c9; --pe-band-bar: #dba400;
+	--pe-bad: #fde7e7; --pe-bad-bar: #d14343; --pe-bad-ink: #b42318;
+	--pe-good: #e3f4e6; --pe-good-bar: #2f9e44; --pe-good-ink: #1a7f37;
+	--pe-warn: #ffe9d1; --pe-warn-bar: #e8750a; --pe-warn-ink: #b45309;
+	/* the listing palette: four hues and two greys */
+	--pe-tk-comment: #6b7280; --pe-tk-keyword: #86198f; --pe-tk-string: #9a3412; --pe-tk-number: #1d4ed8;
+	--pe-tk-function: #0b5a8f; --pe-tk-operator: #4b5563; --pe-tk-name: #7a4d00;
+	--pe-gray-comment: #666; --pe-gray-string: #444;
+	/* admonitions: how much of the kind's colour tints the box, and what its heading is mixed towards */
+	--pe-adm-tint: 7%; --pe-adm-far: #000;
+	--pe-ps-num: #7b828c; --pe-ps-comment: #5b6470;
+	/* the same in both tones: the ink on an author's pale ground and on a deep one, a document page's paper, the
+	   ground behind a video's poster, its play button, the plate behind a QR code on a dark sheet */
+	--pe-on-pale: #14161a;
+	--pe-on-deep: #f2f4f7;
+	--pe-paper: #fff;
+	--pe-poster-ground: #111;
+	--pe-play-plate: rgba(255, 255, 255, 0.92);
+	--pe-play-ink: #111;
+	--pe-qr-plate: #fff;
+}
+
+/* ---------------------------------------------------------------- the dark edition */
+/* The same document in a second set of inks, for a PDF that is read on a screen. Only tokens change: every rule
+   below takes its colours from them. The sheet takes the site's own dark background, so a piece of the site that
+   paints that colour itself sits flush on it. Backgrounds must print without the dialog's "Background graphics":
+   print-color-adjust is inherited, so it is set once here; the sheet's own colour, margins included, is the @page
+   background that the engine writes. QR codes keep dark modules on a white plate with a full quiet zone, since
+   scanners read them that way. */
+html[data-pe][data-pe-tone='dark'] {
+	--pe-sheet: var(--ifm-background-color, #15181d);
+	--pe-ink: #e8ebf0;
+	--pe-ink-2: #b9c0cb;
+	--pe-ink-3: #8e97a5;
+	--pe-hair: #2c3642;
+	--pe-hair-2: #445060;
+	--pe-wash: #1b252e;
+	--pe-accent: #5cb8f0;
+	--pe-plate: #182129;
+	--pe-code-bg: #182129;
+	--pe-chip: #24303b;
+	--pe-label: #7d8795;
+	--pe-band: #3a3214; --pe-band-bar: #e0b020;
+	--pe-bad: #40201f; --pe-bad-bar: #f0625a; --pe-bad-ink: #ff8f85;
+	--pe-good: #173322; --pe-good-bar: #4cc26a; --pe-good-ink: #6fd68a;
+	--pe-warn: #3d2a16; --pe-warn-bar: #f29a4a; --pe-warn-ink: #f7a65a;
+	--pe-tk-comment: #8793a3; --pe-tk-keyword: #d6a2f0; --pe-tk-string: #f3a678; --pe-tk-number: #86b7ff;
+	--pe-tk-function: #63c3ee; --pe-tk-operator: #a9b2bf; --pe-tk-name: #e2c07a;
+	--pe-gray-comment: #9aa3af; --pe-gray-string: #c5cbd3;
+	--pe-adm-tint: 14%; --pe-adm-far: #fff;
+	--pe-ps-num: #8e97a5; --pe-ps-comment: #9aa3af;
+	--ifm-font-color-base: var(--pe-ink);
+	print-color-adjust: exact;
+	-webkit-print-color-adjust: exact;
+}
+
+/* (Not under a code that is drawn over the edges of its box: qr/draw.js draws its plate, and the browser, which sets this
+   ground to whole pixels, let half a pixel of it stand out beside the plate where both end with the column.) */
+html[data-pe][data-pe-tone='dark'] .pe-mast-qr svg,
+html[data-pe][data-pe-tone='dark'] .pe-online-qr svg:not([overflow]) { background: var(--pe-qr-plate); border-radius: 2pt; }
+html[data-pe][data-pe-tone='dark'] .pe-doc-sheet { border-color: var(--pe-hair-2); }
+/* The site's mark is drawn for a light ground: on a dark sheet it sits on a small pale plate, as an app's icon
+   does. (A site that names a dark logo in its navbar settings would hand that one to the real feature.) */
+html[data-pe][data-pe-tone='dark'] .pe-brand img,
+html[data-pe][data-pe-tone='dark'] .pe-colophon img { box-sizing: border-box; padding: 1.4pt; background: var(--pe-ink); border-radius: 3pt; }
+
+/* ---------------------------------------------------------------- inks the engine moves */
+
+/* A box an author painted with its own background keeps that background in either tone (a coloured box in a
+   formula, a highlighted cell). Where the edition's ink would not show on it, the engine marks the box and
+   its text takes the ink that does. */
+html[data-pe] .theme-doc-markdown [data-pe-on='pale'] { color: var(--pe-on-pale) !important; }
+html[data-pe] .theme-doc-markdown [data-pe-on='deep'] { color: var(--pe-on-deep) !important; }
+/* Text with a colour of its own that would not show on the sheet: the same hue, moved until it can be read. */
+html[data-pe] .theme-doc-markdown [data-pe-tint] { color: var(--pe-fix) !important; }
