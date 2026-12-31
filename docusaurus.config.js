@@ -3,9 +3,9 @@
  * docusaurus.config.js: the whole site's configuration: title and URL, the docs, blog and pages,
  * the plugins, the navbar and the footer. The lists every site of the family repeats (admonition
  * keywords, KaTeX options, <DropDownIC>'s MDX plugins, Prism's languages and magic comments) and the
- * plugin entries of the code editor, KaTeX's stylesheet, the PDF viewer and the build id come from
- * shared/wiring/index.cjs, and shared/ also holds the global stylesheets (customCss) and static files
- * (staticDirectories).
+ * plugin entries of the code editor, KaTeX's stylesheet, the PDF viewer, the build id and the print
+ * edition come from shared/wiring/index.cjs, and shared/ also holds the global stylesheets (customCss)
+ * and static files (staticDirectories).
  *
  * HOW TO CHANGE IT
  *   A list from shared/wiring: edit it there and roll it out (shared/README.md). A keyword of this
@@ -39,6 +39,10 @@
  *   on it. The function's mails link to the pages at the site's `url`:
  *   functions/feedback/lib/mail.mjs > SITE_ORIGIN holds the same address, and
  *   scripts/site-files.test.mjs compares the two.
+ *   The print icon of the print edition, in customFields: printEnabled switches it on (true, or left
+ *   out) or off (false) on every page at once. Docs pages and blog posts have it unless
+ *   forbiddenPrintDocPaths or forbiddenPrintBlogPaths lists them; any other Markdown page has it only
+ *   when allowedPrintPagePaths does. An entry is one page's permalink; a missing list counts as empty.
  *   The options of Docusaurus itself: https://docusaurus.io/docs/api/docusaurus-config
  * (`@type` JSDoc annotations below give editor autocompletion with `@ts-check`.)
  */
@@ -49,7 +53,7 @@ import rehypeKatex from 'rehype-katex';
 // The lists every site shares, the inline dropdown's MDX plugins (<DropDownIC>,
 // shared/components/DropDownIC/mdx.cjs: a title read as markdown and maths, and the paragraph that
 // holds it drawn as a <div>), and the plugin entries of the code editor, KaTeX's stylesheet, the
-// PDF viewer and the build id.
+// PDF viewer, the build id and the print edition.
 const {
   ADDITIONAL_LANGUAGES, MAGIC_COMMENTS, admonitionsConfig, buildIdPlugin, codeRunnerPlugin, katexCssPlugin,
   katexOptions, pdfjsWorkerPlugin, preprocessDropDownIc, printPlugin, rehypeDropDownIc, remarkDropDownIc,
@@ -209,6 +213,9 @@ const config = {
     // `npm run build` only: a fresh build id in every page's <meta> and in build/build-id.json, read
     // by src/clientModules/buildIdReload.js (shared/plugins/build-id). It takes no options.
     buildIdPlugin(),
+    // The print edition (shared/plugins/print): the print icon on a page's title line and what it opens.
+    // It stays the last entry, or the plugin stops the build. Its texts are in
+    // shared/lib/print/defaultWords.js; a text this site wants different goes in src/print/words.js.
     printPlugin({ words: require('./src/print/words.js') }),
   ],
 

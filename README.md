@@ -49,6 +49,8 @@ how to change it, and the main options of the commands below; `-- --help` lists 
 | `npm run test:shared` | Runs the tests of the shared pieces this site uses. |
 | `npm run shared:verify` | Everything that proves this site: `shared/scripts/check-mui-api.mjs`, the public check's tests, `scripts/site-files.test.mjs`, the page feedback's tests and `test:shared`. `shared:bump` and `shared:all` run it. |
 | `npm run shared:compare` | Read only. Compares two builds over the pages in `comparePages` in `package.json`, in dark and light: `-- --before <folder>` is the old build. It sees a lost dark mode when a build and every test pass. Exit 0 is `0 changed`, 8 a list to read, 3 red. |
+| `npm run shared:print-proof` | Read only. Prints every printable page of a build as the print edition, to PDF in headless Chrome and never to a printer, in both tones, on Letter and A4, and checks each PDF. `-- --pages /a,/b` prints those pages only. Exit 3 is a check that was missed, or a print that failed. |
+| `npm run shared:print-pdfs` | After a build, when the print plugin's `pdfs` option is on: prints every printable page's edition to a PDF in `build/pdf`, in headless Chrome and never to a printer, and checks each PDF's text against the word list. With the option off it makes nothing. Exit 3 is a page that failed, or a PDF that held a listed word and was not kept. |
 | `npm run shared:bump` | Moves this site to the pinned Docusaurus, or to `-- <version>`: install, cold build, `shared:verify`, compare. Commits `package.json` and the lock unless a step is red, prints the undo and the line that publishes the tested build, and never pushes or deploys. |
 | `npm run shared:all` | Runs `status`, `pull`, `bump` or `run <script>` on every site that mounts the same shared repository, and stops at the first site that is not green: a red, a list to read or a conflict. In a `bump`, each site's `shared:bump` prints its own `Undo:` and `Next:` mid-run. The lines to act on are `shared:all`'s at the very end, and its `Undo:` takes back the pull too. |
 | `npm run shared:new` | Makes a new site from `shared/template/`, proves it and prints the hosting steps: `-- <folder> --title <words> --url <address> --repo <owner/name>`. It pushes and deploys nothing. |
@@ -93,8 +95,8 @@ when the two lists differ.
 
 1. `npm run shared:verify`: the old-MUI check, the public check's tests, `scripts/site-files.test.mjs`,
    the page feedback's tests and `test:shared`.
-2. `env SKIP_HTML_MINIFICATION=true npm run build`, then `node shared/scripts/check-public.mjs` on that
-   build, as the command in `netlify.toml` does.
+2. `env SKIP_HTML_MINIFICATION=true npm run build`, then `node shared/scripts/check-build.mjs` and
+   `node shared/scripts/check-public.mjs` on that build, as the command in `netlify.toml` does.
 3. `npm run shared:status`: 0 failed.
 
 ## The code editor

@@ -7,7 +7,7 @@
  * the static build and under `npm start` (no build id in the page) it does nothing.
  *
  * How it works: shared/lib/pageReload/reloader.js (the browser side) and decide.js (the rules and
- * timings), the one copy every site that mounts shared/ runs. This file stays the site's own and
+ * timings), the one copy, the same on every site that has it. This file stays the site's own and
  * hands the reloader this site's unsaved-text check, which asks three things:
  *   - the code editor's own flag (shared/components/CodeEditor/unsavedWork.js > hasUnsavedWork),
  *     imported through the stub src/components/CodeEditor/unsavedWork.js. The stub must stay a
