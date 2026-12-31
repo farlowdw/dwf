@@ -67,9 +67,9 @@ again and goes when the tab closes.
 
 `lib/print/` changes an article page for paper (`enter`), counts the sheets (`count`), has the browser
 print, and puts the page back to the letter (`exit`). It is plain ES modules with relative imports only: no
-React, no package. It holds no text a reader sees (a site's `src/print/words.js` does) and, outside
-`selectors.js`, no name that belongs to Docusaurus or to a library. Every file's header says what the file
-is for and how to change it.
+React, no package. The texts a reader sees are in `defaultWords.js` alone, the same on every site; a site replaces
+one in its own `src/print/words.js`. A name that belongs to Docusaurus or to a library is in `selectors.js` alone.
+Every file's header says what the file is for and how to change it.
 
 ### How it is put together
 
@@ -86,7 +86,8 @@ is for and how to change it.
 | `hold.js` | the page's own window-size listeners, kept from hearing a print (see "Add or switch off a paper form"); no part of the engine's chunk |
 | `paused.js` | a walk over the page's nodes and a pass over its font faces that ask the browser for nothing it refuses while it holds the page for a print that a script began (`window.print()`): there a tree walker's filter and a `forEach` of the browser's own are not called |
 | `options.js` | every option, the presets, `normalize()` |
-| `words.js` | every word key (`KEYS`) and `makeT()` |
+| `words.js` | every word key (`KEYS`), `mergeWords()`, which lays a site's own texts over the defaults, and `makeT()` |
+| `defaultWords.js` | the default text of every key. The print plugin reads it at build time; no browser file does |
 | `pdfs.js` | the ready-made PDFs: the rules of the plugin's `pdfs` option (the plugin and `shared:print-pdfs` both apply them) and the options step's lookup of a page's PDF in their manifest |
 | `selectors.js` | every class, attribute and role that is someone else's |
 | `page.js` | the article and its text root, an element's stable name, the fingerprint `exit` compares |
@@ -119,13 +120,13 @@ Four rules hold in every file:
 A paper form is a file in `forms/` whose default export is `{ id, order, find(ctx), ready(el, ctx),
 apply(el, ctx), facts(el, ctx) }`; `ready` and `facts` may be left out. To add one: write the file (any
 file there states the shape), import it in `registry.js` and name it in `FORMS`, put the selectors it
-needs in `selectors.js` and its texts in `words.js`. What `ready()` makes is made for every reader who opens
-the page: where it is heavy and only one choice wants it (the pages of an embedded document), the form has
-`asked(ctx)` too, and it is made once that choice is. A fitting rule (`fit/`, `FIT`) and a piece of
-furniture (`furniture/`, `FURNITURE`) go the same way, with `apply(ctx)` for the whole page. A piece of
-furniture that puts a block in above the text's has `boxes(ctx)` as well, which puts the block's element in
-empty before anything else runs (`registry.js` says why, `putIn()` in `furniture/title.js` fills it). An id is
-unique across the three lists.
+needs in `selectors.js`, its word keys in `words.js` and their texts in `defaultWords.js`. What `ready()`
+makes is made for every reader who opens the page: where it is heavy and only one choice wants it (the pages
+of an embedded document), the form has `asked(ctx)` too, and it is made once that choice is. A fitting rule
+(`fit/`, `FIT`) and a piece of furniture (`furniture/`, `FURNITURE`) go the same way, with `apply(ctx)` for
+the whole page. A piece of furniture that puts a block in above the text's has `boxes(ctx)` as well, which puts
+the block's element in empty before anything else runs (`registry.js` says why, `putIn()` in
+`furniture/title.js` fills it). An id is unique across the three lists.
 
 A piece whose id is `false` in the site's `forms` setting is left out, and the page keeps that part as the
 screen shows it: `printPlugin({ forms: { video: false } })`.
@@ -139,7 +140,7 @@ false })` leaves that module out of the bundle.
 ### Add an option
 
 One entry in `OPTIONS` (`options.js`; its header lists the fields), the word keys the entry names in
-`words.js` and in each site's words file, and the option's effect. A choice or a number that is not per
+`words.js`, their texts in `defaultWords.js`, and the option's effect. A choice or a number that is not per
 page is written on `<html>` as `data-pe-<key in lower case>` while the edition is on, so a rule in the
 stylesheet can be the whole effect; code reads `ctx.options.<key>`. `normalize()` drops what the entry
 does not allow, and the tab remembers the choice unless the entry says `perPage`.
@@ -153,11 +154,12 @@ matches nothing, at every `enter`.
 
 ### Try a change without a build
 
-`dev-entry.js` runs the engine from source on a page of a built site. A server has to add three things to
-the page: the print stylesheet, `window.__PE_ENV = { site, config, words, page }`, and then this folder's
-`dev-entry.js` as a module. It also serves the site's `node_modules` at `/__pe/modules/` (pdf.js is read
-from there). The print lab's harness is such a server. Edit a file, reload, and drive the page from the
-console:
+`dev-entry.js` runs the engine from source on a page of a built site. `shared/` holds no server for that. Any
+static server will do that serves the site's `build/` and this folder, and adds three things to the page: the
+print stylesheet, `window.__PE_ENV = { site, config, words, page }`, and then this folder's `dev-entry.js` as a
+module. `words` holds only the texts to try, because the defaults stand under them. The server also serves the
+site's `node_modules` at `/__pe/modules/` (pdf.js is read from there). Edit a file, reload, and drive the page
+from the console:
 
 ```js
 __pe.enter(__pe.PRESETS.complete); // lays the page out for paper and returns what it found
@@ -182,7 +184,7 @@ logs:
 | `not-ready` | A piece's `ready()` had not finished when the page was laid out (`state`: never, pending, failed or late), so the piece used its plain fallback. What comes later is put on inside the next count, which runs the pieces again. |
 | `restore-mismatch` | After `exit` the page was not as before: `fields` names what differs, `failed` the changes that could not be undone, `leftovers` counts the engine's own nodes and marks that had to be swept. |
 | `selector-drift` | The page has what `needs` names, and nothing matches `selector` any more. |
-| `words-missing` | The site's words file has no text for `key`, and the key was printed in brackets. |
+| `words-missing` | There is no text for `key`, and the key was printed in brackets. A build gives every key of `KEYS` a text, so look for a call that names a key `KEYS` does not have. |
 | `count-changed` | Two counts of the same state gave different numbers of sheets (`was`, `now`). |
 | `gap` | Sheet `sheet` is more than a quarter empty (`free` px, `share`) and is not the last. `why` says why the next sheet's first block went there; `chain` names the blocks that moved with it. `info` when a break rule forced it. |
 | `empty-sheet` | Nothing stands on sheet `sheet`, which is neither the last nor a landscape one: a box of no height stood alone between the block that ends the sheet before (`after`) and the one that opens the next (`el`, `why`). |

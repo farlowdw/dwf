@@ -36,7 +36,7 @@ prints the exact install line for anything missing.
 | `components/PrintEdition/` | The print edition's React shell, with no stub: the print icon, the options step, the tone bridge, `rules.js` (which pages print) and the loader that fetches the engine |
 | `plugins/` | Docusaurus plugins a site names through the wiring: Monaco, KaTeX's stylesheet and fonts, and the PDF viewer's worker, each served from the site, and the id of each build |
 | `plugins/print/` | The print edition's plugin: a wrapper of MDXContent that draws the print icon on printable pages, the check of the print lists against the site's pages, and what it hands the browser. A site names it last in `plugins` with `printPlugin()` |
-| `lib/` | Plain browser code a site's client module imports, with no stub: `pageReload`, which reloads an open tab after a deploy. Its README says how a site starts it and how a library moves in |
+| `lib/` | Plain browser code with no stub: `pageReload`, which reloads an open tab after a deploy and which a site's client module imports, and `print`, the print edition's engine and its texts (`lib/print/defaultWords.js`), which the print plugin brings in. Its README says how a site starts `pageReload`, how the engine is put together, and how a library moves in |
 | `functions/code-runner/` | The code editor's two Netlify functions, reached through a one-line shim. Its README covers the variables and a public site |
 | `wiring/` | The lists a site's `docusaurus.config.js` would repeat |
 | `requirements.cjs` | What each piece needs from a site, and its tests |
@@ -57,8 +57,8 @@ prints the exact install line for anything missing.
 | `npm run shared:leave` | Takes this site out of the hub: its shared npm lines in one commit, then the `shared` remote. `shared/` stays as files, the other sites stop naming it, and it prints the way back. `-- --check` only reports |
 | `npm run shared:bump` | Moves this site to the pinned Docusaurus, or to `-- <version>`: install, cold build, `shared:verify`, compare. Commits `package.json` and the lock unless a step is red, then prints the undo and the line that publishes the tested build. Skips a site already there. Never pushes or deploys. `-- --help` lists the rest |
 | `npm run shared:all` | Runs `status`, `pull`, `bump` or `run <script>` on every site of this hub, and stops at the first site that is not green: a red, a list to read or a conflict. `-- --only a,b` keeps that order, `-- --skip a,b` leaves sites out, `-- --help` lists the rest |
-| `npm run shared:compare` | Read only. Compares two builds of this site over its `comparePages`, in dark and light, at desktop and phone width. `-- --before <folder>` is the old build, `-- --after <folder>` the new one, `build` by default. `-- --help` lists the rest |
-| `npm run shared:print-proof` | Read only. Prints every printable page of a build as the print edition, to PDF in headless Chrome and never to a printer, in both tones, on Letter and A4, and checks each PDF: its sheets against the edition's count, the contents numbers against the PDF's own destinations, the text on paper, shrink and overflow, and the page after leaving the edition. It also prints one page of each kind (doc, post, page) from the open options step, and that PDF must have the bookmarks and heading tags of one printed without it. Exits 3 when a threshold is missed. `-- --pages /a,/b` prints those pages, `-- --help` lists the rest. Its browser lays pages out at a display scale of 1; the count must hold on a dense screen too, so before a change to the measure goes out, run it once more with `DOCUSAURUS_SHARED_CHROME` set to a script that starts the same Chrome at a device scale factor of 2 (a switch of Chrome's own command line) |
+| `npm run shared:compare` | Read only. Compares two builds of this site over its `comparePages`, in dark and light, at desktop and phone width. `-- --before <folder>` is the old build, `-- --after <folder>` the new one, `build` by default. `-- --pages printable` takes every page the print edition prints in place of `comparePages`, and `-- --offline` keeps the browser on this machine, which a private site needs. A page of more than 40,000 elements is read that far, and is a list to read, never `0 changed`. `-- --help` lists the rest |
+| `npm run shared:print-proof` | Read only. Prints every printable page of a build as the print edition, to PDF in headless Chrome and never to a printer, in both tones, on Letter and A4, and checks each PDF: its sheets against the edition's count, the contents numbers against the PDF's own destinations, the text on paper, shrink and overflow, and the page after leaving the edition. It also prints one page of each kind (doc, post, page) from the open options step, and that PDF must have the bookmarks and heading tags of one printed without it. Exits 3 when a threshold is missed. `-- --pages /a,/b` prints those pages, `-- --help` lists the rest. Its browser lays pages out at a display scale of 1; the count must hold on a dense screen too, so before a change to the measure goes out, run it once more with `-- --scale 2`. `-- --against <folder>` holds the run against the `--out` folder of an earlier one, and exits 8 with a list when a print is not what it was. Without `pdfjs-dist` in the site, the contents numbers, the text on paper, the sheet scans and the print from the options step are not judged: `-- --pdfjs-from <site>` borrows another site's copy. "Prove a print change" below has the runs in their order |
 | `npm run shared:print-pdfs` | After the build, when the print plugin's `pdfs` option is on: prints every printable page's edition to a PDF in `build/pdf` (headless Chrome, never a printer), checks each PDF's text against the word list, and writes `build/pdf/manifest.json`. Exits 3 when a page failed or a PDF held a listed word, which is not kept. `-- --only '/docs/*'` prints those pages, `-- --help` lists the rest |
 | `npm run shared:verify` | A site's own line: every suite that proves that site. `shared:bump` and `shared:all` run it |
 
@@ -255,11 +255,13 @@ It serves both builds on free local ports with the site's own `serve-handler`, l
 Chrome, compares 37 computed properties on every element plus the console, and compares the two screenshots of
 each view pixel by pixel. Screenshots of both sides and `report.json` go to a folder outside the site, printed
 at the end, or to `-- --out <folder>`. A page nobody listed is not compared, so list a site's awkward pages.
+`-- --pages printable` compares every page the print edition prints, in place of `comparePages`, and
+`-- --offline` keeps the browser on this machine, which a private site needs.
 
 | It ends with | Exit | What it means |
 |---|---|---|
 | `0 changed` | 0 | Every view reads the same on both sides, and its two screenshots hold the same pixels |
-| `a list to read` | 8 | Both sides loaded and they differ. Each group gives a selector, a property, both values and where it showed up, and a view whose pixels differ names its two shots. Read them: one navbar padding can touch every view |
+| `a list to read` | 8 | Both sides loaded, and they differ or a page was not read to its end. Each group gives a selector, a property, both values and where it showed up, and a view whose pixels differ names its two shots. Read them: one navbar padding can touch every view |
 | `red` | 3 | A page did not load, on either side. It never counts as no change |
 
 A view whose elements differ prints `structure changed, read by eye`: pairing them by position would blame
@@ -267,6 +269,10 @@ thousands of elements for one removed block, so open its two screenshots. A view
 and whose shots do not prints `pixels differ, open the two shots`: the change is one the 37 properties do not
 hold, such as a text shadow or new words that leave every box the same size. Widths and heights that differ by less
 than a pixel are rounding, and are ignored.
+
+A page of more than 40,000 elements is read that far and no further, so it is never `0 changed`. The list then ends
+with `Not read to the end`, and one line per such page says how many of its elements were read. A change further
+down is not in the list: look there by eye.
 
 It reads each element's tag, classes and computed styles, the console, and the top 2,400 px of each view as a
 picture. What shows in none of those stays out of it: a change to an attribute alone, such as a `title`, an
@@ -379,9 +385,10 @@ or no packages to compile with. `--help` lists the flags.
 
 `scripts/check-build.mjs` reads every page of `build/` and lists each one that shows maths KaTeX could not
 draw or a citation the site's `bibliography.js` lacks. Each shows on the page in red while the build exits 0,
-and rehype-katex's warning never reaches the build's log. It reads the build, so it runs after one: add
-`&& node shared/scripts/check-build.mjs` to `command` under `[build]` in `netlify.toml`, right after the
-site's build and in front of the public check where a site has one, so `netlify build` stops at a hit.
+and rehype-katex's warning never reaches the build's log. It reads the build, so it runs after one: in `command`
+under `[build]` in `netlify.toml`, right after the site's build and in front of the public check where a site has
+one, so `netlify build` stops at a hit. The `netlify.toml` that `shared:new` and `shared:join` write has it there. A
+site that joins with a `netlify.toml` of its own adds `&& node shared/scripts/check-build.mjs` by hand.
 
 ```sh
 node shared/scripts/check-build.mjs
@@ -630,8 +637,46 @@ The rest need a step of their own:
 | A site that drops its `src/theme/DocRoot/Layout/Sidebar/index.jsx`: the theme's plain column comes back, and a collapse or an expand moves the page under the reader | Nothing in `shared/`: the stub is the only sign a site uses the wrapper, so `shared:status` reads it as not in use. A site that uses it holds the stub in a test of its own |
 | A machine's path in the main chunk, from `require.resolve` in a config | `scripts/check-public.mjs` |
 | A legacy admonition title once `mdx1Compat` is off | `scripts/mdx-check.mjs --strict` |
+| A printed page one sheet longer or shorter than its count, or a wrong number in its contents list, on a dense screen alone: a thin rule is another height there than on paper, so the count breaks its sheets elsewhere (`lib/print/measure/scale.js`). A run at the default scale of 1 passes | `npm run shared:print-proof -- --scale 2` |
 | The code editor's buttons, menus and tooltips in other colours than the site's MUI components: `components/CodeEditor/MuiScope.jsx` holds its own copy of the palette, font, size and radius of `components/MuiTheme`, the MUI theme a site reaches through its stub, so a change to one alone leaves the other behind | `test:shared` on every site, and the hub's own run, through `__tests__/muiTheme.test.mjs`, which compares the four colours, the font, the size and the radius of the two files. Change both in the same shared-only commit |
 | A reload after a deploy that takes typed text with it: the site's client module starts `lib/pageReload` without `hasUnsavedWork`, or hands it another copy of the registry than the one its editor writes to. The default is that nothing is unsaved, so the site builds and every test here passes | Nothing in `shared/`. A test of the site's own that runs its client module, registers unsaved text as its editor does and sees the reload wait: `lib/README.md` |
+
+## Prove a print change
+
+A change to the print edition can build, pass its tests and still move the sheets of a page. These lines see it. Keep
+the live build outside the site before the change. Each proof leaves its numbers in its `--out` folder, and the next
+one is held against them.
+
+```sh
+cp -R build ../keep-build      # before the change, into a folder that is not there yet
+npm run test:shared            # after it, and then a build as the deploy makes it
+netlify build
+npm run shared:print-proof -- --offline --jobs 3 --tones light --papers letter --build ../keep-build --out ../proof-before
+npm run shared:print-proof -- --offline --jobs 3 --tones light --papers letter --out ../proof-after --against ../proof-before
+npm run shared:print-proof -- --offline --jobs 3 --tones light --papers letter --out ../proof-dense --against ../proof-after --scale 2
+npm run shared:print-proof -- --offline --jobs 3 --tones dark --papers a4 --presets complete
+npm run shared:compare -- --offline --before ../keep-build --pages printable
+script -q /dev/null npm run test:shared -- --scripts < /dev/null
+```
+
+Exit 3 is a fault. Exit 8 is a list to read: each print that is not what the earlier run made of it, with every number
+as it was and as it is. A fix may move prints, so read that each one was meant to move. The dense run must move none.
+The compare is for a change to a stylesheet or to the print icon, which show on the screen too. The last line is for a
+change under `shared/scripts`, before the push: it runs the whole suite on a terminal of its own, on macOS. A test can
+pass through a pipe and fail on a terminal, where node sets `FORCE_COLOR=1` for every test file.
+
+- **By hand:** no run opens the browser's print dialog. After a change to `printLift()` in
+  `components/PrintEdition/Studio/dom.js`, to `lib/print/paused.js`, or to what `lib/print/lifecycle.js` does on a print
+  event, open the options step on a doc, a post and a page, and save each as a PDF from there. `pdfinfo` (it comes with
+  poppler) must give each file as many pages as the step says sheets, and `Tagged: yes`. That a file saved there has no
+  bookmarks is no fault: Chrome's own dialog writes none.
+- **In every site:** a fault can live in one site only, in a page or a style no other has. A change is proven when these
+  runs pass in every site, after the pull and before any deploy. A site without `pdfjs-dist` needs
+  `--pdfjs-from ../<another site>` on each proof line: without it the runs pass and judge neither the contents numbers,
+  nor the text on paper, nor the sheet scans, nor the print from the options step.
+- **Not judged:** whether a sheet looks right. The proof reads sheets, positions and text, so open a few PDFs in the
+  `pdf` folder of a run. It leaves out the options step's preview, any option outside the two presets
+  (`--options '{"ink":"gray"}'` adds a print with one) and every browser but Chrome.
 
 ## The five rules
 
@@ -678,9 +723,10 @@ The folder must be new or empty, and in no repository. It makes the repository, 
 block. A run takes a minute or two.
 
 The block makes the GitHub repository and the Netlify project, waits at the terminal while you set the wall
-and the DNS record, gives the project its domain, then builds, deploys and asks the address what it answers.
-It stops at the first line that fails. The script runs none of it: nothing is pushed or deployed. A wall goes
-on before the first deploy, and in Netlify's pages, because a command would hold the password.
+and the DNS record, gives the project its domain, then builds, checks the build, deploys and asks the address
+what it answers. It stops at the first line that fails. The script runs none of it: nothing is pushed or
+deployed. A wall goes on before the first deploy, and in Netlify's pages, because a command would hold the
+password.
 
 The Netlify project is named after a `netlify.app` address's first part, or else after the folder, so either
 must hold letters, digits and hyphens alone: the script refuses any other name before it makes anything. Netlify
@@ -704,6 +750,9 @@ runs at the end of a `shared:new`. It needs the word list. `--exclude <path>` wr
 A new site comes with one page that shows every admonition and shared piece, `docs/examples.mdx`, and its rules
 in `SITE-RULES.md`, a name no tool owns. `comparePages` and `shared:verify` start with sensible lines. Adjust both
 as the site grows. `template/gitignore.template` becomes its `.gitignore`.
+
+Its docs and posts have the print icon from the start. The `customFields` in its `docusaurus.config.js` say which
+pages print, and its `src/print/words.js` holds no text yet, so the print edition shows the shared ones.
 
 ## Join an existing site
 
@@ -1004,11 +1053,21 @@ export { default } from '@site/shared/theme/Admonition/Types';
 - `printPlugin({ words: require('./src/print/words.js') })`, from the wiring, is the last entry of `plugins`: the
   plugin stops the build when an entry follows it or the config has `themes`, because a later theme could replace
   its wrapper without an error. The helper hands the options over inside a function, which keeps the words out of
-  the main chunk. The site holds its words in `src/print/words.js` and four `customFields`: `printEnabled: true`,
-  `forbiddenPrintDocPaths`, `forbiddenPrintBlogPaths` and `allowedPrintPagePaths`; an entry that names no page of
-  its kind stops the build. `pdfs: true` (or `{ dir, paper, preset, options }`, checked by `lib/print/pdfs.js`, the
-  rules `shared:print-pdfs` uses) turns on the ready-made PDFs: the options step links a page's PDF when
-  `build/<dir>/manifest.json` lists it. Without the option the command makes nothing and the step asks for nothing.
+  the main chunk. Four `customFields` say which pages print: `printEnabled: true`, `forbiddenPrintDocPaths`,
+  `forbiddenPrintBlogPaths` and `allowedPrintPagePaths`; an entry that names no page of its kind stops the build. A
+  missing `printEnabled` counts as on, and a missing list as empty. `pdfs: true` (or `{ dir, paper, preset, options }`,
+  checked by `lib/print/pdfs.js`, the rules `shared:print-pdfs` uses) turns on the ready-made PDFs: the options step
+  links a page's PDF when `build/<dir>/manifest.json` lists it. Without the option the command makes nothing and the
+  step asks for nothing. The command reads each PDF back with `pdfjs-dist`, the site's own or, with `--pdfjs-from`,
+  that of another folder, and refuses without it. The header of `plugins/print/index.js` lists every option, also the
+  ones not named here.
+- The texts of the print edition are in `lib/print/defaultWords.js`, the same on every site. To change a text on every
+  site, change it there, then `npm run shared:push -- -m "Subject"`, and `npm run shared:pull` in the other sites. To
+  change a text on one site, write its key and the new text in that site's `src/print/words.js`, which holds only the
+  texts that site wants different, such as `module.exports = { button: 'Print this page' };`. A site that takes up the
+  print edition copies `template/src/print/words.js`, the same file with no text in it. The build stops on a key the
+  edition does not know and on a text of the wrong shape, and names the key and the file to change. A changed text
+  shows after a restart of `npm start`.
 - `printPlugin({ fetchEngine: 'icon' })` fetches the print engine only when the pointer or the focus reaches the print
   icon, and a print before that is the browser's plain print. The default, `'idle'`, fetches it when the browser is
   idle on a printable page, so a bare Ctrl/Cmd+P gives the edition.

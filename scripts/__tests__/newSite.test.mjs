@@ -244,7 +244,7 @@ test('a run makes the five commits in order, on master, with a clean tree', (t) 
   assert.equal(fixture.git(['branch', '--show-current'], root), 'master');
   assert.equal(fixture.git(['status', '--porcelain'], root), '');
   assert.deepEqual(npmSteps(fixture), ['install', 'build', 'shared:verify']);
-  assert.match(result.stdout, /24 files from the template/);
+  assert.match(result.stdout, /25 files from the template/);
 });
 
 test('the mount equals the hub, and a status reads it in sync with no commits carried', (t) => {
@@ -357,7 +357,7 @@ test('a private site: the plain build, a private repository, and the wall before
   assert.ok(places.every((place) => place >= 0), places.join(' '));
   assert.deepEqual(places, [...places].sort((a, b) => a - b));
   assert.match(stdout, /custom_domain\\":\\"my-site\.example\.com/);
-  assert.match(stdout, /and npm run build && git push && netlify deploy --prod --no-build && curl .* https:\/\/my-site\.example\.com$/m);
+  assert.match(stdout, /and npm run build && node shared\/scripts\/check-build\.mjs && git push && netlify deploy --prod --no-build && curl .* https:\/\/my-site\.example\.com$/m);
 });
 
 test('a public site: the public check in [build] and at the end of the run, no wall, nothing tracked names the tool', (t) => {
@@ -370,7 +370,7 @@ test('a public site: the public check in [build] and at the end of the run, no w
   assert.match(stdout, /public +ok, the public check/);
   assert.match(stdout, /gh repo create owner\/my-site --public/);
   assert.doesNotMatch(stdout, /Visitor access/);
-  assert.match(stdout, /&& node shared\/scripts\/check-public\.mjs && git push && netlify deploy/);
+  assert.match(stdout, /and npm run build && node shared\/scripts\/check-build\.mjs && node shared\/scripts\/check-public\.mjs && git push && netlify deploy/);
   assert.match(read(root, '.git/info/exclude'), /^\.toolfolder\/$/m);
   for (const file of ['.gitignore', 'netlify.toml']) assert.equal(read(root, file).includes('toolfolder'), false, file);
 });

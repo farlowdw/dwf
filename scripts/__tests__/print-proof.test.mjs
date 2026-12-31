@@ -2,9 +2,11 @@
  * scripts/__tests__/print-proof.test.mjs: `shared:print-proof` up to the browser: its help (which runs with an
  * empty environment), its options and refusals, which pages it picks from a build, the order and names of its
  * prints, Chrome's PDF settings, what is waited for in the page, which prints get the dialog check, the order of its
- * steps, their time limits and what it reads, the summary's words on it, the inject harness's arguments, and the
- * safety pieces (time limits, the disk floor, the stall watch, the stops). Nothing here starts a browser or a server:
- * the browser half of the proof is proved on real builds, and its report says how.
+ * steps, their time limits and what it reads, the summary's words on it, the boxes a sheet cuts, which words of a page
+ * must reach paper, the inject harness's arguments, how a run starts and ends (its first line, its out folder, what it
+ * writes and says, its exit code), and the safety pieces (time limits, the disk floor, the stall watch, the stops).
+ * Nothing here starts a browser or a server: the browser half of the proof is proved on real builds. Its display scale
+ * is tried in a real Chrome by proofScale.test.mjs, and what --against finds is proofAgainst.test.mjs's.
  *
  * HOW TO CHANGE IT
  *   A new option gets a line in the options tests and, when it can be refused, one in the refusals. A build for
@@ -21,16 +23,22 @@ import path from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { fakeWindow, h } from '../../lib/print/__tests__/fakeDom.mjs';
+import { MARKS } from '../../lib/print/measure/marks.js';
+import { isSameFolder } from '../lib/checkout.mjs';
 import { EXIT, ScriptError } from '../lib/exitCodes.mjs';
-import { neverPrint, optionsAtRest, pdfSettings, printWithDialog, settlePage, textWidthPx } from '../lib/print/proofBrowser.mjs';
+import {
+  cutBoxes, neverPrint, optionsAtRest, pdfSettings, printWithDialog, readArticle, settlePage, textWidthPx,
+} from '../lib/print/proofBrowser.mjs';
 import { FLAGS, USAGE, namedPages, onlyTest, parseProofArgs, resolveProof, variantsOf } from '../lib/print/proofOptions.mjs';
 import { buildPages, kindOfHtml, pickPages } from '../lib/print/proofPages.mjs';
 import { summarize } from '../lib/print/proofJudge.mjs';
 import { dialogDue, dialogReading, pdfName, printedLine, printsOf, progressLine, runPrints } from '../lib/print/proofRun.mjs';
 import { StepError, checkDisk, makeStops, makeWatch, withLimit } from '../lib/print/proofSafety.mjs';
 import { harnessArgs } from '../lib/print/proofServe.mjs';
-import { BYTES_PER_GIB, CHECKS, MIN_FREE_GIB, sheetMargins } from '../lib/print/proofSettings.mjs';
-import { pagesOf, summaryWords } from '../print-proof.mjs';
+import {
+  AGAINST_FILE, BYTES_PER_GIB, CHECKS, LINES_FILE, MIN_FREE_GIB, SCALES, SUMMARY_FILE, sheetMargins,
+} from '../lib/print/proofSettings.mjs';
+import { endRun, exitOf, openLines, pagesOf, runFacts, startWords, summaryWords } from '../print-proof.mjs';
 
 const SCRIPT = fileURLToPath(new URL('../print-proof.mjs', import.meta.url));
 
@@ -145,7 +153,7 @@ async function runOfThree(t, { dialogPrint = true, offline = false, holds = () =
   const answers = {
     pageState: state, articleText: [], editionOptions: { options: {} }, enterEdition: { entered: true, options: { density: 'regular' } },
     countEdition: { sheets: 2, exact: true, rounds: 1, converged: true, ms: 5 }, contentsEntries: [], printMeasures: { wide: [], shrink: 1 },
-    engineFacts: { report: null, reportError: null, facts: null },
+    engineFacts: { report: null, reportError: null, facts: null }, cutBoxes: { cut: 1, frames: 42 },
   };
   const handleOf = (page) => ({ version: 'x', hasKind: true, kind: page.startsWith('/docs/') ? 'doc' : 'post', ready: true, report: true });
   const { asked, settings, browser } = chromeStandIn({ answer: (name, page) => (name === 'handleFacts' ? handleOf(page) : answers[name]) });
@@ -176,6 +184,7 @@ test('parseProofArgs reads values and switches, and an empty value', () => {
   assert.deepEqual(parseProofArgs(['--tones', 'dark', '--offline', '--presets', '']), { tones: 'dark', offline: true, presets: '' });
   assert.match(usageErrorOf(() => parseProofArgs(['--jobs'])), /--jobs needs a value/);
   assert.match(usageErrorOf(() => parseProofArgs(['--out', '--offline'])), /--out needs a value/);
+  for (const word of ['constructor', 'toString', '__proto__']) assert.ok(usageErrorOf(() => parseProofArgs(['--tones', 'dark', word])).startsWith(`Unknown option ${word}.`));
 });
 
 test('resolveProof: the defaults', (t) => {
@@ -187,6 +196,8 @@ test('resolveProof: the defaults', (t) => {
   assert.deepEqual(plan.papers, ['letter', 'a4']);
   assert.deepEqual(plan.variants, [{ label: 'screen', preset: 'screen', options: {} }, { label: 'complete', preset: 'complete', options: {} }]);
   assert.equal(plan.pin, 'on');
+  assert.equal(plan.scale, 1);
+  assert.equal(plan.against, null);
   assert.deepEqual(plan.allow, { count: 0, contents: 0, shrunk: 0, wide: 0, restore: 0, studio: 0, dialog: 0 });
   assert.equal(plan.jobs, 1);
   assert.equal(plan.offline, false);
@@ -215,6 +226,16 @@ test('resolveProof: every option read', (t) => {
   assert.deepEqual([plan.studioPath, plan.dialogPrint], [false, false]);
 });
 
+test('resolveProof: --scale is one of the scales the check is proven at, and --against an earlier run\'s out folder', (t) => {
+  const root = folderFor(t);
+  for (const scale of SCALES) assert.equal(resolveProof(root, parseProofArgs(['--scale', String(scale)])).scale, scale);
+  assert.deepEqual(SCALES, [1, 1.5, 2]);
+  fs.mkdirSync(path.join(root, 'proof-1x'));
+  fs.writeFileSync(path.join(root, 'proof-1x', LINES_FILE), '');
+  const plan = resolveProof(root, parseProofArgs(['--scale', '2', '--out', 'proof-2x', '--against', 'proof-1x']));
+  assert.deepEqual([plan.scale, plan.out, plan.against], [2, path.join(root, 'proof-2x'), path.join(root, 'proof-1x')]);
+});
+
 test('resolveProof leaves the dialog check out with --inject, whose pages have no options step', (t) => {
   const root = folderFor(t);
   fs.writeFileSync(path.join(root, 'serve.mjs'), '');
@@ -224,6 +245,8 @@ test('resolveProof leaves the dialog check out with --inject, whose pages have n
 
 test('resolveProof refuses what cannot run, naming the option', (t) => {
   const root = folderFor(t);
+  fs.mkdirSync(path.join(root, 'earlier'));
+  fs.writeFileSync(path.join(root, 'earlier', LINES_FILE), '');
   const refusals = [
     [['--url', 'http://127.0.0.1:1', '--inject', 'x.mjs'], /--url or --inject, not both/],
     [['--url', 'http://127.0.0.1:1/docs'], /--url wants an origin/],
@@ -232,6 +255,14 @@ test('resolveProof refuses what cannot run, naming the option', (t) => {
     [['--tones', 'sepia'], /--tones takes light, dark/],
     [['--papers', 'legal'], /--papers takes letter, a4/],
     [['--pin', 'on,off'], /--pin takes on or off/],
+    [['--scale', '3'], /--scale takes 1, 1\.5, 2, and reads 3/],
+    [['--scale', '200%'], /--scale takes 1, 1\.5, 2, and reads 200%/],
+    [['--scale', '0'], /--scale takes/],
+    [['--scale', '2.0'], /--scale takes/],
+    [['--against', 'nowhere'], /--against names .*nowhere, which holds no prints\.jsonl/],
+    [['--against', '.'], /--against names .* holds no prints\.jsonl/],
+    [['--against', 'earlier', '--out', 'earlier'], /--against and --out are one folder/],
+    [['--against', 'earlier', '--out', './earlier/../earlier'], /--against and --out are one folder/],
     [['--jobs', '9'], /--jobs wants a whole number from 1 to 8/],
     [['--limit', '0'], /--limit wants a whole number from 1/],
     [['--allow', 'speed=1'], /--allow takes <check>=<prints>/],
@@ -244,6 +275,25 @@ test('resolveProof refuses what cannot run, naming the option', (t) => {
     [['--pdfjs-from', 'nowhere'], /--pdfjs-from names .*nowhere/],
   ];
   for (const [argv, message] of refusals) assert.match(usageErrorOf(() => resolveProof(root, parseProofArgs(argv))), message, argv.join(' '));
+});
+
+test('resolveProof refuses one folder for --against and --out under any name the disk finds it by', (t) => {
+  const root = folderFor(t);
+  fs.mkdirSync(path.join(root, 'earlier'));
+  fs.writeFileSync(path.join(root, 'earlier', LINES_FILE), '');
+  fs.symlinkSync(path.join(root, 'earlier'), path.join(root, 'link'));
+  const planned = (out) => resolveProof(root, parseProofArgs(['--against', 'earlier', '--out', out]));
+  const isOne = (out) => assert.match(usageErrorOf(() => planned(out)), /--against and --out are one folder/, out);
+  isOne('link');
+  // A Mac's disk finds the folder under other capitals too. Where a disk does not, that is another folder.
+  if (fs.existsSync(path.join(root, 'EARLIER'))) isOne('EARLIER');
+  else assert.equal(planned('EARLIER').out, path.join(root, 'EARLIER'));
+  assert.equal(planned('later').out, path.join(root, 'later'), 'a folder that is not there yet is another one');
+  // The disk's number of the folder says it, on any disk: with every path as it was typed the link is still found out.
+  t.mock.method(fs, 'realpathSync', (folder) => folder);
+  isOne('link');
+  assert.equal(planned('later').out, path.join(root, 'later'));
+  assert.equal(isSameFolder(path.join(root, 'later'), path.join(root, 'never')), false, 'two folders that are not there are two');
 });
 
 test('variantsOf: the presets first, then one print per object of --options', () => {
@@ -415,6 +465,138 @@ test('a print\'s line carries the options step\'s way in, and the summary counts
   assert.deepEqual(summary.studio, { checked: 1, same: 0, differ: [{ print: '/docs/a light letter complete', sheets: line.studio.sheets, first: line.studio.first }] });
   assert.deepEqual(summary.thresholds.studio, { missed: 1, allowed: 0, held: false });
   assert.equal(summary.pass, false);
+});
+
+test('cutBoxes, as it runs in the page: how many boxes a sheet cuts, and one number that tells their frames apart to a tenth of a px', (t) => {
+  const before = globalThis.document;
+  t.after(() => { if (before === undefined) delete globalThis.document; else globalThis.document = before; });
+  const look = { mark: MARKS.boxed, properties: [MARKS.boxProperty, MARKS.boxWidth] };
+  const read = (...frames) => {
+    const { document } = fakeWindow();
+    for (const [value, paint, width] of frames) {
+      const box = h(document, 'div', value === null ? {} : { [MARKS.boxed]: value });
+      box.style.setProperty(MARKS.boxProperty, paint);
+      box.style.setProperty(MARKS.boxWidth, width);
+      document.body.appendChild(box);
+    }
+    globalThis.document = document;
+    return cutBoxes(look);
+  };
+  const paint = (top, tall) => `url("data:x") 0 ${top}px / 100% ${tall}px no-repeat`;
+  const one = read(['1|4|red|none', paint(0, 120.52), '1px']);
+  assert.equal(one.cut, 1);
+  assert.ok(Number.isInteger(one.frames));
+  assert.deepEqual(read(['1|4|red|none', paint(0, 120.49), '1px']), one, 'a hundredth of a px is no difference');
+  assert.notEqual(read(['1|4|red|none', paint(0, 121.2), '1px']).frames, one.frames, 'a frame that ends lower is one');
+  assert.notEqual(read(['1|4|blue|none', paint(0, 120.52), '1px']).frames, one.frames, 'so is another look');
+  assert.notEqual(read(['1|4|red|none', paint(0, 120.52), '2px']).frames, one.frames, 'and another width of the rule');
+  assert.equal(read(['1|4|red|none', paint(0, 120.52), '1px'], [null, '', '']).cut, 1, 'a box without the mark is not cut');
+  assert.deepEqual(read().cut, 0);
+  assert.deepEqual(read(), read(), 'no box at all is always the same number');
+});
+
+test('the words that must reach paper: a code editor\'s code and none of its controls, loaded or still loading', async (t) => {
+  const { document } = fakeWindow();
+  // The browser's walker also keeps the node it stands on, which the reader of the article asks for.
+  const texts = document.createTreeWalker.bind(document);
+  document.createTreeWalker = (root, show) => {
+    const walker = texts(root, show);
+    return { currentNode: root, nextNode() { const node = walker.nextNode(); this.currentNode = node ?? this.currentNode; return node; } };
+  };
+  const names = { document, window: {}, NodeFilter: { SHOW_TEXT: 4 }, getComputedStyle: () => ({ position: 'static' }) };
+  for (const [name, value] of Object.entries(names)) {
+    const before = Object.getOwnPropertyDescriptor(globalThis, name);
+    t.after(() => { if (before === undefined) delete globalThis[name]; else Object.defineProperty(globalThis, name, before); });
+    Object.defineProperty(globalThis, name, { value, configurable: true, writable: true });
+  }
+  const el = (tag, attributes, ...children) => Object.assign(h(document, tag, attributes, ...children), { checkVisibility: () => true });
+  const toolbar = () => el('div', { class: 'toolbar_a1' }, el('span', {}, 'solution.py'));
+  const cover = () => el('div', { class: 'cover_a1' }, 'Loading editor\u2026');
+  const code = (kind, text) => el('pre', { class: `${kind}_a1` }, text);
+  const editor = (box, text) => el('section', { class: 'frame_a1', 'data-ce-mode': 'dark' }, toolbar(), el('div', { class: 'editorBox_a1' }, box), code('printCopy', text));
+  document.body.appendChild(el('article', {}, el('div', { class: 'theme-doc-markdown' },
+    el('p', {}, 'Words of the page'),
+    editor(el('div', { class: 'monaco-editor' }, 'the lines Monaco draws'), 'loaded = 1'),
+    editor(cover(), 'on_its_way = 2'),
+    el('div', { class: 'frame_a1', 'aria-busy': 'true' }, toolbar(), cover(), code('printOnly', 'as_served = 3')))));
+  const words = await readArticle({ evaluate: (inPage, values) => inPage(values) });
+  assert.deepEqual(words.map((node) => node.text), ['Wordsofthepage', 'loaded=1', 'on_its_way=2', 'as_served=3']);
+});
+
+test('a run reads the cut boxes of every print while its count stands, before the PDF, and the line carries them', async (t) => {
+  const { lines, asked } = await runOfThree(t, { dialogPrint: false });
+  assert.deepEqual(lines.map((line) => line.boxes), Array(3).fill({ cut: 1, frames: 42 }));
+  const steps = asked.filter((step) => ['run countEdition', 'run cutBoxes', 'PDF', 'run exitEdition'].includes(step));
+  assert.deepEqual(steps, Array(3).fill(['run countEdition', 'run cutBoxes', 'PDF', 'run exitEdition']).flat());
+  assert.equal(dialogLine(null).boxes, null, 'a print whose boxes were not read says so');
+});
+
+test('the exit code of a run: the proof\'s own failure wins, then what --against found', () => {
+  assert.equal(exitOf({ pass: true }, null), EXIT.OK);
+  assert.equal(exitOf({ pass: true }, { toRead: false }), EXIT.OK);
+  assert.equal(exitOf({ pass: true }, { toRead: true }), EXIT.TO_READ);
+  assert.equal(exitOf({ pass: false }, { toRead: true }), EXIT.CHECKS);
+  assert.equal(exitOf({ pass: false }, null), EXIT.CHECKS);
+});
+
+/** A plan of the light, Letter prints of one preset into a folder of the test's own, and what a run of it says of itself. */
+function runInto(t, { scale = 1, pages = 2 } = {}) {
+  const root = folderFor(t);
+  const args = ['--scale', String(scale), '--tones', 'light', '--papers', 'letter', '--presets', 'complete', '--offline', '--out', 'proof'];
+  const plan = resolveProof(root, parseProofArgs(args));
+  fs.mkdirSync(plan.out);
+  return { plan, run: runFacts({ plan, pages, chrome: 'Chrome/159.0.8154.113', pdfjs: '3.11.174', origin: 'http://127.0.0.1:4100' }) };
+}
+
+test('the first line of a run and its summary say the same: its Chrome, the display scale, how many prints, where they go', (t) => {
+  const { plan, run } = runInto(t, { scale: 2, pages: 3 });
+  assert.deepEqual([run.chrome, run.scale, run.pages, run.tones, run.papers, run.variants], ['Chrome/159.0.8154.113', 2, 3, ['light'], ['letter'], ['complete']]);
+  assert.deepEqual([run.pin, run.offline, run.studioPath, run.dialogPrint, run.inject, run.out], ['on', true, true, true, false, plan.out]);
+  assert.equal(startWords('site', run, 4), 'site: 3 pages (4 other pages of the build left out), 3 prints, Chrome/159.0.8154.113 at a display scale of 2, ' +
+    `pdfjs-dist 3.11.174, from http://127.0.0.1:4100, into ${plan.out}`);
+  assert.match(startWords('site', { ...run, pages: 1, tones: ['light', 'dark'], pdfjs: null }, 0), /^site: 1 page \(.*\), 2 prints, .* pdfjs-dist absent, /);
+});
+
+test('a run into the folder of an earlier one leaves nothing there of what that one concluded', (t) => {
+  const { plan: { out } } = runInto(t);
+  for (const file of [LINES_FILE, SUMMARY_FILE, AGAINST_FILE, 'notes.txt']) fs.writeFileSync(path.join(out, file), 'of the earlier run\n');
+  assert.equal(openLines(out), path.join(out, LINES_FILE));
+  assert.deepEqual(fs.readdirSync(out).sort(), ['notes.txt', LINES_FILE]);
+  assert.equal(fs.readFileSync(path.join(out, LINES_FILE), 'utf8'), '');
+});
+
+test('the end of a run: its summary, then what --against found, each written and said, and the exit code of the two', (t) => {
+  /** What the end of a run of `lines`, at a display scale of 2, leaves in its folder and says, held against `earlier`. */
+  const endOf = (lines, earlier = null) => {
+    const { plan, run } = runInto(t, { scale: 2 });
+    const [emitted, said] = [[], []];
+    const code = endRun({ plan, lines, ms: 5000, run, earlier, emit: (line) => emitted.push(line), say: (words) => said.push(words) });
+    const written = Object.fromEntries(fs.readdirSync(plan.out).map((file) => [file, JSON.parse(fs.readFileSync(path.join(plan.out, file), 'utf8'))]));
+    return { code, emitted, said, summary: written[SUMMARY_FILE], against: written[AGAINST_FILE] };
+  };
+  const lines = [dialogLine(null, '/docs/a'), dialogLine(null, '/docs/b')];
+  const earlierRun = (its) => ({ folder: '/keep/proof', lines: its, run: runInto(t).run });
+
+  const alone = endOf(lines);
+  assert.deepEqual([alone.code, alone.summary.pass, alone.summary.prints, alone.summary.run.scale, alone.against], [EXIT.OK, true, 2, 2, undefined]);
+  assert.deepEqual(alone.emitted.map((line) => JSON.parse(JSON.stringify(line))), [alone.summary], 'the last line on stdout is the summary');
+  assert.deepEqual(alone.said, summaryWords(alone.summary));
+
+  const same = endOf(lines, earlierRun(lines));
+  assert.deepEqual([same.code, same.against.toRead, same.against.same, same.against.now.run.scale, same.against.earlier.run.scale], [EXIT.OK, false, 2, 2, 1]);
+  assert.deepEqual(same.said.slice(0, alone.said.length), alone.said, 'what the proof concluded comes first');
+  assert.equal(same.said[alone.said.length], 'held against /keep/proof, 2 prints:');
+  assert.ok(same.said.includes('the two runs differ in display scale: 1 then, 2 now'), same.said.join('\n'));
+  assert.match(same.said.at(-1), /^against the earlier run: 2 of 2 prints the same in every fact both runs read$/);
+
+  const moved = endOf(lines, earlierRun([lines[0], { ...lines[1], sheets: 3 }]));
+  assert.equal(moved.code, EXIT.TO_READ);
+  assert.deepEqual(moved.against.apart, [{ print: '/docs/b light letter complete', facts: { sheets: [3, 2] } }]);
+  assert.ok(moved.said.includes('  /docs/b light letter complete: sheets 3 -> 2'), moved.said.join('\n'));
+
+  const lost = { sheets: 2, bookmarks: 0, headings: 0 };
+  const missed = endOf([lines[0], dialogLine({ bare: { ...lost, bookmarks: 6 }, dialog: lost }, '/docs/b')], earlierRun([lines[0], { ...lines[1], sheets: 3 }]));
+  assert.deepEqual([missed.code, missed.summary.pass, missed.against.toRead], [EXIT.CHECKS, false, true], 'its own failure wins, and the list is still there');
 });
 
 test('dialogDue: the first print of each kind of page whose PDF has a heading in its outline, and no later one', () => {

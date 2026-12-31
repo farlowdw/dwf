@@ -19,8 +19,8 @@ import { holdsEnv, planDeploy, planIgnore, planNetlify } from '../lib/joinHousek
 import { applyLine, patchFit, patchedFiles } from '../lib/joinPatch.mjs';
 import { readOnPush, ON_PUSH } from '../lib/joinNetlify.mjs';
 import {
-  DEPLOY_LINE, DEPLOY_STEPS_LINE, IGNORE_TEMPLATE_FILE, MUI_PATCH, OLD_DEPLOY_LINES, PLAIN_BUILD_LINE, PUBLIC_BUILD_LINE,
-  PUBLIC_CHECK_LINE,
+  BUILD_CHECK_LINE, DEPLOY_LINE, DEPLOY_STEPS_LINE, IGNORE_TEMPLATE_FILE, MUI_PATCH, OLD_DEPLOY_LINES, PLAIN_BUILD_LINE,
+  PUBLIC_BUILD_LINE, PUBLIC_CHECK_LINE,
 } from '../lib/joinSettings.mjs';
 import { sameCode, stubTarget, stubText, writeStub } from '../lib/joinStubs.mjs';
 import { NVMRC_FILE } from '../lib/settings.mjs';
@@ -164,6 +164,8 @@ test('the template\'s netlify.toml has the line --public changes, and its Node i
   assert.ok(shaped.includes(PUBLIC_BUILD_LINE));
   assert.ok(shaped.includes(PUBLIC_CHECK_LINE));
   assert.equal(shaped.includes(PLAIN_BUILD_LINE), false);
+  assert.ok(text.includes(`"npm run build && ${BUILD_CHECK_LINE}"`), 'a private site reads its build right after making it');
+  assert.ok(shaped.includes(`"npm run build && ${BUILD_CHECK_LINE} && ${PUBLIC_CHECK_LINE}"`), 'the public check stays last');
   const node = fs.readFileSync(path.join(SHARED_ROOT, 'template', NVMRC_FILE), 'utf8').trim();
   assert.match(text, new RegExp(`NODE_VERSION = "${node}"`));
   assert.match(text, /SKIP_HTML_MINIFICATION = "true"/);

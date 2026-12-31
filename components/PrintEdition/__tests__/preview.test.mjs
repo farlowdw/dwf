@@ -9,7 +9,7 @@
  *     arrows hidden from assistive technology; no fit button before the stack; one polite live region, empty;
  *   - no row of switches under the sheet: the turn buttons are the pager's, named by this face;
  *   - no word of its own: every label and text comes from the words function, under a key the engine knows
- *     and requires of every site (shared/lib/print/words.js), the turn buttons' and the fit button's too;
+ *     and marks required (shared/lib/print/words.js), the turn buttons' and the fit button's too;
  *   - the props of the contract only, `settling` among them: while it is true the sheets are not laid out;
  *   - no total passes for a count before it is one: the caption gives the total only while the sheets of the
  *     choices in force are shown and counted (not while settling, not while the sheets are down), and keeps
@@ -89,7 +89,7 @@ test('no word of its own: every text and label on it comes from the words functi
 	for (const [, label] of html.matchAll(/aria-label="([^"]*)"/g)) assert.match(label, /^«\w+»$/, label);
 });
 
-test('every word the preview asks for is a key the engine requires of every site', () => {
+test('every word the preview asks for is a key the engine knows and marks required', () => {
 	const asked = [...SOURCE.matchAll(/\b(?:t|say|words\.current)(?:\.parts)?\('(\w+)'/g)].map((match) => match[1]);
 	for (const key of ['previewLabel', 'previewPrevious', 'previewNext', 'previewGoTo', 'previewFit', 'sheetOf', 'sheetNumber', 'previewTurn', 'previewTurned', 'previewTurnBack', 'pieceTable', 'pieceDiagram', 'piecePicture', 'pieceCode', 'pieceFormula']) {
 		assert.ok(asked.includes(key), `the preview asks for ${key}`);

@@ -706,6 +706,8 @@ test('red pull, undone, then taken by hand: a warning until a verify run proves 
   const { context, undo } = redPullAtTwo(t, { verify: 'fail' });
   const { one, two } = context.sites;
   assert.equal(context.shell(one, undo).status, 0);
+  // A person pulls in a later second. In the second of the red pull, git would write that pull's own commits again.
+  context.fixture.env.GIT_COMMITTER_DATE = '2040-01-01T00:00:00Z';
   const pulled = context.fixture.script('pull.mjs', two);
   assertExit(pulled, EXIT.OK);
   assert.match(pulled.stdout, /This pull took back hub [0-9a-f]{7}, which went red here in an earlier run/);

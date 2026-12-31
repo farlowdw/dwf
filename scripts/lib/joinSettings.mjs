@@ -95,15 +95,18 @@ export const GRID_COMPONENT = 'src/components/CustomToolbar';
 /** Two older components that import the same grid. The patch moves them, and they go if no page shows them. */
 export const GRID_ILLUSTRATIONS = 'src/components/_IllustrationsOnly';
 
+/** The step right after a site's build: it reads the built pages for maths KaTeX could not draw and lost citations. */
+export const BUILD_CHECK_LINE = 'node shared/scripts/check-build.mjs';
+
 /** The last step of a public site's build. */
 export const PUBLIC_CHECK_LINE = 'node shared/scripts/check-public.mjs';
 
 /** The folder a site keeps a build in, beside the site, from before its join. */
 export const KEPT_BUILD = '../keep-build';
 
-/** The build command of the template's netlify.toml, and the same with the public check. */
-export const PLAIN_BUILD_LINE = 'command = "npm run build"';
-export const PUBLIC_BUILD_LINE = `command = "npm run build && ${PUBLIC_CHECK_LINE}"`;
+/** The build command of the template's netlify.toml, and the same with the public check at its end. */
+export const PLAIN_BUILD_LINE = `command = "npm run build && ${BUILD_CHECK_LINE}"`;
+export const PUBLIC_BUILD_LINE = `command = "npm run build && ${BUILD_CHECK_LINE} && ${PUBLIC_CHECK_LINE}"`;
 
 /** The two commits a join makes in a site. Each one reaches public history on a public site. */
 export const HOUSEKEEPING_SUBJECT = 'Track the ignore file and deploy through Netlify';

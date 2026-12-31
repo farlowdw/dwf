@@ -12,11 +12,24 @@
  *   its rule in missedChecks. What text counts as the same on paper: squash; right-to-left text: RIGHT_TO_LEFT
  *   and LOOK_ALIKES; an embedded document's pages: docPageOnPaper. What the two ways into the edition must
  *   share: BLOCK_FIELDS and comparePaths. What the PDFs with and without the options step open must share:
- *   STRUCTURE_FIELDS and compareDialog.
+ *   STRUCTURE_FIELDS and compareDialog. Whether Chrome is at the run's display scale: scaleProblem.
  */
 
 import { parseReport } from '../../../lib/print/diagnostics/format.js';
-import { CHECKS, DOC_PAGES_MAX, MISSING_CHARS, MISSING_SAMPLES, SHRINK_EPSILON, STUDIO_HEIGHT_SLACK_PX } from './proofSettings.mjs';
+import {
+  CHECKS, DOC_PAGES_MAX, MISSING_CHARS, MISSING_SAMPLES, SCALE_SLACK, SHRINK_EPSILON, STUDIO_HEIGHT_SLACK_PX,
+} from './proofSettings.mjs';
+
+/**
+ * Whether a run's Chrome lays pages out at the display scale the run is for: null when it does, else what it does
+ * instead, in words. `read` is the scale read from a layout (proofBrowser.mjs > layoutScale). A switch Chrome dropped
+ * would otherwise read as a pass, because the edition prints the same at every scale when nothing is wrong.
+ */
+export function scaleProblem(asked, read) {
+  if (Math.abs(read - asked) <= SCALE_SLACK) return null;
+  const found = Number.isFinite(read) ? `at a display scale of ${Number(read.toFixed(3))}` : 'at a display scale that cannot be read';
+  return `Chrome lays pages out ${found}, and this run is for a scale of ${asked}`;
+}
 
 /**
  * The edition's count in one shape: { sheets, exact, shrink, ms, rounds, converged } or null. The engine answers
@@ -353,7 +366,7 @@ function spread(numbers) {
 }
 
 /** "page tone paper variant": which print a line of the summary names. */
-function printName(line) {
+export function printName(line) {
   return `${line.page} ${line.tone} ${line.paper} ${line.variant}`;
 }
 

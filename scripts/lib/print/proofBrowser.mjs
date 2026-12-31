@@ -18,24 +18,28 @@
  * with readArticle and refuseOutside: shared:print-pdfs drives the handle with them in the same order.
  *
  * Chrome starts with shared:compare's flags, less the one that maps a few hosts to nowhere: a reader online
- * reaches a video's poster frame, so the proof does too. --offline refuses every request that leaves the machine.
+ * reaches a video's poster frame, so the proof does too. --offline refuses every request that leaves the machine, and
+ * starts Chrome with one host to reach, for what is no request of a tab's (chromeArgs).
+ * With --scale it also starts at that display scale, and layoutScale reads back the scale it lays pages out at.
  *
  * HOW TO CHANGE IT
  *   The edition's own names the proof reads (its contents list, its added nodes, the prototype's late pieces):
  *   EDITION. Which text is the article's: CONTROL_TEXT, TOOL_TEXT, WAITING_FRAME, GRID. What may not be wider
  *   than the sheet: WIDE_PIECES. Which page of an embedded PDF a text node is on: DOC_PAGE. The print icon:
- *   PRINT_ICON; when the options step is open and at rest: optionsAtRest. Limits and sizes: proofSettings.mjs.
+ *   PRINT_ICON; when the options step is open and at rest: optionsAtRest. The switches Chrome starts with:
+ *   chromeArgs. Which marks of the engine's say a sheet cuts a box: CUT_BOX. Limits and sizes: proofSettings.mjs.
  */
 
-import { BROWSER_START_TIMEOUT_MS, CHROME_ARGS } from '../compareSettings.mjs';
+import { MARKS } from '../../../lib/print/measure/marks.js';
+import { BROWSER_START_TIMEOUT_MS, CHROME_ARGS, RESOLVER_SWITCH, onlyHostSwitches } from '../compareSettings.mjs';
 import {
-  LIMITS_MS, MIN_TEXT_CHARS, PAPERS, PDF_MARGIN_IN, PICTURE_WAIT_MS, PX_PER_IN, READER_THEME, ROUND_PAUSE_MS, VIEWPORT,
-  sheetMargins,
+  HAIRLINE_PX, LIMITS_MS, MIN_TEXT_CHARS, PAPERS, PDF_MARGIN_IN, PICTURE_WAIT_MS, PX_PER_IN, READER_THEME, ROUND_PAUSE_MS,
+  VIEWPORT, sheetMargins,
 } from './proofSettings.mjs';
 import { StepError, withLimit } from './proofSafety.mjs';
 
-/** The flag of shared:compare's browser that the proof leaves out: it would stop a reader's own requests. */
-const HOST_RULES = /^--host-resolver-rules=/;
+/** Chrome's own switch for the scale it lays every page out at. */
+const SCALE_SWITCH = '--force-device-scale-factor=';
 
 /** Requests that never leave the machine, whatever their address. */
 const LOCAL_PROTOCOLS = ['data:', 'blob:', 'about:'];
@@ -70,9 +74,12 @@ const CONTROL_TEXT = [
   'object', '[class*="feedback_"]', 'giscus-widget',
 ].join(', ');
 
-/** The code editor's and the PDF viewer's controls. Their code and the document's words count; these do not. */
+/**
+ * The code editor's and the PDF viewer's controls. Their code and the document's words count; these do not. Among them
+ * is the cover that says an editor is still loading: a page can count as loaded with its editors on their way.
+ */
 const TOOL_TEXT = [
-  'section[data-ce-mode] [class*="toolbar_"]', 'section[data-ce-mode] [class*="visuallyHidden_"]',
+  'section[data-ce-mode] [class*="toolbar_"]', 'section[data-ce-mode] [class*="cover_"]', 'section[data-ce-mode] [class*="visuallyHidden_"]',
   'section[data-ce-mode] [class*="output_"] p[class*="hint_"]', 'section[data-ce-mode] .monaco-editor',
   '.rpv-core__viewer [class*="rpv-default-layout__toolbar"]', '.rpv-core__viewer [class*="rpv-default-layout__sidebar"]',
   '.rpv-core__viewer .rpv-core__annotation-layer',
@@ -93,19 +100,61 @@ const WIDE_PIECES = 'table, .katex-display .katex-html > .base, :not(.katex-disp
 /** At most this many pieces wider than the sheet are named per print. */
 const WIDE_NAMED = 8;
 
-/** Starts the proof's one Chrome: headless, over a pipe, with no signal handling of its own. */
-export function launchBrowser(puppeteer, executablePath) {
+/** The engine's mark on a box that a sheet cuts, whose value is the frame's look, and what it draws the frame with. */
+const CUT_BOX = Object.freeze({ mark: MARKS.boxed, properties: Object.freeze([MARKS.boxProperty, MARKS.boxWidth]) });
+
+/**
+ * The switches the proof's Chrome starts with: shared:compare's, less the resolver's, which would stop a reader's own
+ * requests. At a scale of 1, a headless Chrome's own, none is added for it. With --offline `onlyHost` is the one host
+ * the browser may reach: refuseOutside refuses each request of a tab, and a connection a page opens ahead of one
+ * (a preconnect, a frame), a web socket, WebRTC and what the browser itself asks a proxy for are none.
+ */
+export function chromeArgs(scale = 1, onlyHost = null) {
+  const args = CHROME_ARGS.filter((arg) => !arg.startsWith(RESOLVER_SWITCH));
+  return [...args, ...(scale === 1 ? [] : [`${SCALE_SWITCH}${scale}`]), ...(onlyHost === null ? [] : onlyHostSwitches(onlyHost))];
+}
+
+/**
+ * Starts the proof's one Chrome, at the display scale `scale`: headless, over a pipe, with no signal handling of its
+ * own. With `offline` it reaches the host of `origin` alone.
+ */
+export function launchBrowser(puppeteer, executablePath, { scale = 1, offline = false, origin } = {}) {
   return puppeteer.launch({
     executablePath,
     headless: true,
     pipe: true,
-    args: CHROME_ARGS.filter((arg) => !HOST_RULES.test(arg)),
+    args: chromeArgs(scale, offline ? new URL(origin).hostname : null),
     timeout: BROWSER_START_TIMEOUT_MS,
     protocolTimeout: LIMITS_MS.pdf + LIMITS_MS.load,
     handleSIGINT: false,
     handleSIGTERM: false,
     handleSIGHUP: false,
   });
+}
+
+/** Runs in a blank page: the width, in px, that a border of `px` is laid out with. */
+export function usedBorder(px) {
+  const box = document.createElement('div');
+  box.style.borderTop = `${px}px solid`;
+  document.documentElement.append(box);
+  const width = Number.parseFloat(getComputedStyle(box).borderTopWidth);
+  box.remove();
+  return width;
+}
+
+/**
+ * The display scale `browser` lays pages out at, read from a layout, on a blank page in a tab set up as a print's is.
+ * window.devicePixelRatio cannot say it: that is VIEWPORT's, which every tab of the proof emulates.
+ */
+export async function layoutScale(browser) {
+  const context = await browser.createBrowserContext();
+  try {
+    const tab = await context.newPage();
+    await tab.setViewport(VIEWPORT);
+    return 1 / await tab.evaluate(usedBorder, HAIRLINE_PX);
+  } finally {
+    await context.close().catch(() => {});
+  }
 }
 
 /** Runs in the page before its scripts: the reader's stored colour mode. */
@@ -290,6 +339,20 @@ function contentsEntries({ link, sheet }) {
   });
 }
 
+/**
+ * The boxes a sheet cuts, whose frame the engine draws as a picture there (CUT_BOX): { cut, frames }, how many there
+ * are and one number made of all their frames, every length in them to a tenth of a px. Two prints with the same
+ * number cut the same boxes at the same places. Neither number is right or wrong alone: --against compares them.
+ */
+export function cutBoxes({ mark, properties }) {
+  const boxes = Array.from(document.querySelectorAll(`[${mark}]`));
+  const frames = boxes.map((box) => [box.getAttribute(mark), ...properties.map((name) => box.style.getPropertyValue(name))].join('|')).join('~')
+    .replace(/-?\d+\.\d+/g, (length) => String(Math.round(Number(length) * 10) / 10));
+  let sum = 7;
+  for (let index = 0; index < frames.length; index += 1) sum = (sum * 31 + frames.charCodeAt(index)) % 1_000_000_007;
+  return { cut: boxes.length, frames: sum };
+}
+
 /** In print media at the sheet's text width: what reaches past the text area, and how far Chrome would shrink. */
 function printMeasures({ rootSelector, pieces, skipped, landscape, named }) {
   const root = (window.__peRoot && window.__peRoot()) || document.querySelector(rootSelector);
@@ -472,9 +535,9 @@ export function pdfSettings({ paper, pin, file }) {
  * One print: loads `job.page` from `origin` and returns what it read, { status, ... }. status 'not-printable' when
  * the handle calls the page no article; 'printed' with the options in use (the engine's enter gives them, after the
  * site's defaults; with the prototype's handle, the ones the print asked for), the page's states, text, count,
- * contents, measures, the engine's facts, the docs option in use, the options step's way (`studio`: { count,
- * report } or { error }; null with `studioPath` false) and the PDF's bytes. A failed step throws a StepError that
- * names it. `beat` is told of each step.
+ * contents, the boxes a sheet cuts, measures, the engine's facts, the docs option in use, the options step's way
+ * (`studio`: { count, report } or { error }; null with `studioPath` false) and the PDF's bytes. A failed step throws a
+ * StepError that names it. `beat` is told of each step.
  */
 export async function printOne({ browser, origin, job, file, offline, beat, studioPath = true }) {
   const started = performance.now();
@@ -505,6 +568,7 @@ export async function printOne({ browser, origin, job, file, offline, beat, stud
     await settle();
     const count = await step('count', LIMITS_MS.count, () => tab.evaluate(countEdition));
     const entries = await tab.evaluate(contentsEntries, { link: EDITION.contentsLink, sheet: EDITION.contentsSheet });
+    const boxes = await tab.evaluate(cutBoxes, CUT_BOX);
     const bytes = await step('pdf', LIMITS_MS.pdf, () => tab.pdf(pdfSettings({ paper: job.paper, pin: job.pin, file })));
     const measures = await step('measure', LIMITS_MS.measure, async () => {
       await tab.emulateMediaType('print');
@@ -538,7 +602,7 @@ export async function printOne({ browser, origin, job, file, offline, beat, stud
       reportAfter: engineOff.report,
     };
     ms.browser = Math.round(performance.now() - started);
-    return { status: 'printed', handle, options: inUse, docs, before, after, ...round, nodes, count, entries, bytes, measures, engine, studio, refused, ms };
+    return { status: 'printed', handle, options: inUse, docs, before, after, ...round, nodes, count, entries, boxes, bytes, measures, engine, studio, refused, ms };
   } finally {
     await context.close().catch(() => {});
   }

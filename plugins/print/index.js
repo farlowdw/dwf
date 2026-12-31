@@ -17,8 +17,9 @@
  *         files resolve later-wins, so an entry after it (theme-mermaid, say) could replace its wrapper
  *         or its Mermaid follower without an error. Docusaurus shows a plugin no other plugin, so the rule
  *         is "last", not "after every entry that has a theme";
- *       the options (readOptions) and the words (missingWords): every word the engine's KEYS
- *         (shared/lib/print/words.js, loaded with a dynamic import) marks required;
+ *       the options (readOptions) and the texts (mergeWords in shared/lib/print/words.js, loaded with a
+ *         dynamic import): the site's own, laid over the defaults of shared/lib/print/defaultWords.js. A key the
+ *         engine does not know or a value its key cannot take stops it, and one message names them all;
  *       the lists (listProblems), in allContentLoaded, which sees every doc, post and page with its kind
  *         and plugin id: an entry that names no page of its kind, or a React page in allowedPrintPagePaths
  *         (it can never carry the icon). With onBadEntry: 'warn' such an entry only warns. A list of the
@@ -46,7 +47,8 @@
  * OPTIONS (a site's docusaurus.config.js: printPlugin({ … }) from shared/wiring/index.cjs. The helper
  * hands them over as a function: Docusaurus writes every plugin's options into the main bundle of every
  * page, and JSON leaves a function out, so the words reach the browser only with the engine)
- *   words               the site's words, require('./src/print/words.js'): { key: 'text' | { one, other } }
+ *   words               the site's own texts, require('./src/print/words.js'): { key: 'text' | { one, other } },
+ *                       only those it wants other than the default (shared/lib/print/defaultWords.js); {}
  *   excludeDocsPlugins  ids of docs plugin instances whose docs never print (a second docs section); []
  *   forms               { <form id>: false } turns a paper form off (the element keeps the plain rules); {}
  *   defaults            the site's own default options (shared/lib/print/options.js keys); {}
@@ -64,8 +66,9 @@
  *   An unknown option or a value of the wrong kind stops the build with a message naming it.
  *
  * HOW TO CHANGE IT
- *   A check: orderProblem, readOptions (OPTION_RULES, DEFAULT_OPTIONS), missingWords, settingsProblems,
- *   listProblems, instanceProblems. When pdf.js is offered: pdfjsOffer; the module: pdfjsModule. Which
+ *   A check: orderProblem, readOptions (OPTION_RULES, DEFAULT_OPTIONS), settingsProblems, listProblems,
+ *   instanceProblems; that of the texts: mergeWords (shared/lib/print/words.js). A text: defaultWords.js beside
+ *   it, or the site's own file. When pdf.js is offered: pdfjsOffer; the module: pdfjsModule. Which
  *   stylesheets stay out of the site's one file: NOT_LAZY_STYLES (the step's folder and the edition's file; keep
  *   it a regular expression, which webpack and Rspack both take). What
  *   the browser gets: the setGlobalData and createData calls in allContentLoaded; the global data reaches
@@ -73,7 +76,8 @@
  *   PrintEntry.jsx and the folder engine.js imports DATA_FILE from: rename all three together
  *   (__tests__/plugin.test.mjs compares them). Tests: __tests__/ (`npm run test:shared`).
  *   After an edit here, restart `npm start`: the dev server does not watch this file, and saving
- *   docusaurus.config.js reloads the site but keeps the old plugin. A new build takes it.
+ *   docusaurus.config.js reloads the site but keeps the old plugin. A new build takes it. A changed text, a
+ *   default or a site's own, needs the same restart.
  */
 
 const fs = require('fs');
@@ -144,7 +148,7 @@ const isListOfText = (value) => Array.isArray(value) && value.every((item) => ty
 
 /** For each option: the test its value must pass, and what the message says it must be. */
 const OPTION_RULES = Object.freeze({
-	words: [isObject, 'an object, the site\'s words file'],
+	words: [isObject, 'an object, the site\'s own texts by key (src/print/words.js)'],
 	excludeDocsPlugins: [isListOfText, 'a list of docs plugin ids'],
 	forms: [(value) => isObject(value) && Object.values(value).every((on) => typeof on === 'boolean'), 'an object of form ids set to true or false'],
 	defaults: [isObject, 'an object of option values'],
@@ -228,19 +232,6 @@ function orderProblem(siteConfig, siteConfigPath, ownFile = __filename) {
 	return `${PLUGIN_NAME} plugin: printPlugin() must be the last entry of plugins in docusaurus.config.js, but the config has ${followers}. `
 		+ 'Theme files resolve later-wins, so an entry after it can replace the print wrapper or its Mermaid follower without an error. '
 		+ `Move printPlugin() to the end of plugins${themes.length > 0 ? ' and those themes into plugins, before it' : ''}.`;
-}
-
-/** Whether a word can stand for its key: text, or { one, other } for a key with plural forms. */
-function usableWord(word, plural) {
-	const text = (value) => typeof value === 'string' && value.trim() !== '';
-	return plural ? isObject(word) && text(word.one) && text(word.other) : text(word);
-}
-
-/** The required keys of the engine's KEYS that the site's words do not give, each with what it needs. */
-function missingWords(words, keys) {
-	return Object.entries(keys)
-		.filter(([key, spec]) => spec.required && !usableWord(words[key], spec.plural))
-		.map(([key, spec]) => `${key} (${spec.plural ? '{ one, other }' : 'text'}: ${spec.purpose})`);
 }
 
 /** Every doc, post and standalone page the site has, by normalised permalink, and the docs plugin ids. */
@@ -377,13 +368,19 @@ async function printPlugin(context, entry) {
 	const options = readOptions(entry);
 	const misplaced = orderProblem(context.siteConfig, context.siteConfigPath);
 	if (misplaced) throw new Error(misplaced);
-	// ES modules, hence import(): the engine's word list, the shell's rules, the ready-made PDFs' rules.
-	const [{ KEYS }, rules, pdfsRules] = await Promise.all([import('../../lib/print/words.js'), import('../../components/PrintEdition/rules.js'), import('../../lib/print/pdfs.js')]);
+	// ES modules, hence import(): the texts and the rule that merges them, the shell's rules, the ready-made PDFs' rules.
+	const [{ mergeWords }, { DEFAULT_WORDS }, rules, pdfsRules] = await Promise.all([
+		import('../../lib/print/words.js'),
+		import('../../lib/print/defaultWords.js'),
+		import('../../components/PrintEdition/rules.js'),
+		import('../../lib/print/pdfs.js'),
+	]);
 	const pdfs = pdfsRules.readPdfs(options.pdfs);
 	if (pdfs.problem) throw new Error(pdfs.problem);
-	const missing = missingWords(options.words, KEYS);
-	if (missing.length > 0) {
-		throw new Error(`${PLUGIN_NAME} plugin: the words option lacks ${missing.length} required word(s), from the site's words file (printPlugin({ words: require('./src/print/words.js') })):\n  ${missing.join('\n  ')}`);
+	const { words, problems: textProblems } = mergeWords(DEFAULT_WORDS, options.words);
+	if (textProblems.length > 0) {
+		const count = textProblems.length === 1 ? '1 text' : `${textProblems.length} texts`;
+		throw new Error(`${PLUGIN_NAME} plugin: ${count} of the print edition cannot be used. Each line names the file to change:\n  ${textProblems.join('\n  ')}`);
 	}
 	const customFields = context.siteConfig.customFields ?? {};
 	const wrongTypes = settingsProblems(customFields, rules);
@@ -418,10 +415,10 @@ async function printPlugin(context, entry) {
 				if (options.onBadEntry === 'error') throw new Error(`${report}\n(printPlugin({ onBadEntry: 'warn' }) turns this into a warning.)`);
 				console.warn(`[WARNING] ${report}`);
 			}
-			actions.setGlobalData({ settings, label: options.words[BUTTON_WORD], fetchEngine: options.fetchEngine });
+			actions.setGlobalData({ settings, label: words[BUTTON_WORD], fetchEngine: options.fetchEngine });
 			const { forms, defaults, diagnostics } = options;
 			const config = { forms, defaults, diagnostics, pdfs: pdfsRules.clientPdfs(pdfs.settings) };
-			await actions.createData(DATA_FILE, JSON.stringify({ words: options.words, config, site: siteFacts(context.siteConfig) }));
+			await actions.createData(DATA_FILE, JSON.stringify({ words, config, site: siteFacts(context.siteConfig) }));
 			await actions.createData(PDFJS_FILE, pdfjsModule(pdfjs));
 		},
 	};
@@ -437,7 +434,6 @@ Object.assign(module.exports, {
 	DEFAULT_OPTIONS,
 	readOptions,
 	orderProblem,
-	missingWords,
 	collectPages,
 	settingsProblems,
 	listProblems,

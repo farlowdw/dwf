@@ -20,7 +20,9 @@ import path from 'node:path';
 import test from 'node:test';
 import { EXIT } from '../lib/exitCodes.mjs';
 import { hubAddress } from '../lib/joinFacts.mjs';
-import { DEPLOY_LINE, MUI_GUARD_LINE, MUI_PATCH, NETLIFY_COMMAND_ENV, SITE_LINES, VERIFY_LINE } from '../lib/joinSettings.mjs';
+import {
+  DEPLOY_LINE, MUI_GUARD_LINE, MUI_PATCH, NETLIFY_COMMAND_ENV, PUBLIC_BUILD_LINE, SITE_LINES, VERIFY_LINE,
+} from '../lib/joinSettings.mjs';
 import { sameCode } from '../lib/joinStubs.mjs';
 import { REMOTE_URL, REMOTE_URL_ENV } from '../lib/settings.mjs';
 import { readStub } from '../lib/stubs.mjs';
@@ -1004,7 +1006,7 @@ test('--public writes the check into a netlify.toml it makes, and --exclude reac
   const { fixture, join } = setUp(t);
   const site = olderSite(fixture);
   const { stdout } = join(site, '.', '--public', '--exclude', '.toolfolder/', '--exclude', '.other/');
-  assert.match(read(site, 'netlify.toml'), /command = "npm run build && node shared\/scripts\/check-public\.mjs"/);
+  assert.ok(read(site, 'netlify.toml').includes(PUBLIC_BUILD_LINE));
   assert.match(stdout, /\.git\/info\/exclude gained \.toolfolder\/, \.other\//);
   assert.match(read(site, '.git/info/exclude'), /^\.toolfolder\/$/m);
   assert.doesNotMatch(read(site, '.gitignore'), /toolfolder/);

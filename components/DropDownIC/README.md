@@ -83,7 +83,10 @@ KaTeX's markup); from JSX, pass `label` yourself when the words alone would not 
 opened and closed on the same lines of a paragraph holds *inline* markdown; for paragraphs, code
 blocks and lists, end the line of words with the opening tag and start a line with the closing
 tag (the mid-sentence form), use a partial, or give the element lines of its own. No headings in a body (they would land in the page's table of contents, unreachable;
-the build warns). On paper every dropdown is open.
+the build warns). On paper a closed dropdown stays closed: the print edition prints its title with a
+note, and opens every one when the reader asks for it ("Open all" for the collapsed sections, or
+"Complete" as the starting point). A print without the edition, from a page with no print icon or
+before the edition has loaded, opens them all.
 
 ## How it works
 

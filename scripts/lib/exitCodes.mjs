@@ -18,8 +18,9 @@
  *   5  git: a git command failed, the message gives its real exit code
  *   6  shared:pull stopped at a conflict: the merge is open, and the message gives both ways out
  *   7  shared:push published, and the rejoin did not finish: run it again on a clean tree
- *   8  shared:compare: both builds loaded and they differ. Not red: read the list it printed.
- *      shared:bump: the same, and it has committed
+ *   8  shared:compare: both builds loaded and they differ, or a page was not read to its end. Not red:
+ *      read the list it printed. shared:bump: the same, and it has committed. shared:print-proof: every
+ *      threshold held, and --against found prints that are not what the earlier run made of them
  *
  * shared:all leaves with the code of whatever stopped it, so each number means the same there: 3 at a red, 4
  * when a site or the pin refused and nothing moved, 6 at a conflict, 8 at a list to read. A signal leaves with

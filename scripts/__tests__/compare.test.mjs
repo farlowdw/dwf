@@ -22,13 +22,14 @@
 import assert from 'node:assert/strict';
 import { execFileSync, spawn, spawnSync } from 'node:child_process';
 import fs from 'node:fs';
+import http from 'node:http';
 import { createRequire } from 'node:module';
 import net from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { parseArgs, pagesOf, resolveOptions } from '../compare.mjs';
+import { parseArgs, pagesOf, printablePagesOf, resolveOptions } from '../compare.mjs';
 import {
   PUPPETEER_VERSION, cacheInstallLine, loadPuppeteer, requireChrome, startBrowser, stopBrowser,
 } from '../lib/compareBrowser.mjs';
@@ -37,12 +38,12 @@ import { loadAtRest, themedUrl } from '../lib/comparePage.mjs';
 import { REPORT_FILE, summaryLines, viewLines, writeReport } from '../lib/compareReport.mjs';
 import { serveBuild } from '../lib/compareServers.mjs';
 import {
-  BUSY_NOTE, BUSY_RETRIES, CACHE_ENV, CHROME_ARGS, CHROME_ENV, CHROME_REFUSED_PORTS, REFUSED_PORT_ERROR, STABILITY_CSS,
-  SWEEP_LOCK_ENV, chromePath, cacheFolder, sweepLockPath,
+  BUSY_NOTE, BUSY_RETRIES, CACHE_ENV, CHROME_ARGS, CHROME_ENV, CHROME_REFUSED_PORTS, MAX_ELEMENTS, OFFLINE_ARGS,
+  REFUSED_PORT_ERROR, RESOLVER_SWITCH, SCREENSHOT_HEIGHT, STABILITY_CSS, SWEEP_LOCK_ENV, chromePath, cacheFolder, sweepLockPath,
 } from '../lib/compareSettings.mjs';
 import { EXIT } from '../lib/exitCodes.mjs';
 import { compareSummary } from '../lib/siteGate.mjs';
-import { PROCESS_LIFE_MS, hangCode, stopProcess } from './fixture.mjs';
+import { PROCESS_LIFE_MS, hangCode, stopProcess, whyNoBrowser, withoutGroupBy, writeFiles } from './fixture.mjs';
 
 const SCRIPT = fileURLToPath(new URL('../compare.mjs', import.meta.url));
 const BROWSER_MODULE = new URL('../lib/compareBrowser.mjs', import.meta.url).href;
@@ -177,9 +178,13 @@ function codeOf(run) {
 test('options are read, and anything else is a usage error', () => {
   assert.deepEqual(parseArgs(['--before', 'a', '--pages', '/,/b/']), { before: 'a', pages: '/,/b/' });
   assert.equal(parseArgs(['--help']).help, true);
+  assert.deepEqual(parseArgs(['--offline', '--before', 'a']), { offline: true, before: 'a' });
   assert.equal(codeOf(() => parseArgs(['--nope'])), EXIT.USAGE);
   assert.equal(codeOf(() => parseArgs(['--before'])), EXIT.USAGE);
   assert.equal(codeOf(() => parseArgs(['--before', '--after', 'x'])), EXIT.USAGE);
+  for (const word of ['constructor', 'toString', '__proto__']) {
+    assert.throws(() => parseArgs(['--before', 'a', word, 'b']), (error) => error.code === EXIT.USAGE && error.message.startsWith(`Unknown option ${word}.`));
+  }
 });
 
 test('the pages come from package.json, or from --pages', (t) => {
@@ -196,6 +201,7 @@ test('a build must exist, and two sides of one folder prove nothing', (t) => {
   assert.equal(codeOf(() => resolveOptions(root, {})), EXIT.USAGE);
   assert.equal(codeOf(() => resolveOptions(root, { before: 'gone' })), EXIT.USAGE);
   assert.equal(codeOf(() => resolveOptions(root, { before: 'build' })), EXIT.USAGE);
+  if (fs.existsSync(path.join(root, 'BUILD'))) assert.equal(codeOf(() => resolveOptions(root, { before: 'BUILD' })), EXIT.USAGE, 'on a disk that takes either case');
   assert.equal(codeOf(() => resolveOptions(root, { before: 'keep', beforeUrl: 'http://127.0.0.1:1' })), EXIT.USAGE);
   assert.equal(codeOf(() => resolveOptions(root, { before: 'keep', afterUrl: 'not a url' })), EXIT.USAGE);
   assert.equal(codeOf(() => resolveOptions(root, { before: 'keep', lockWait: 'soon' })), EXIT.USAGE);
@@ -204,7 +210,83 @@ test('a build must exist, and two sides of one folder prove nothing', (t) => {
   assert.deepEqual(options.sides.after, { folder: path.join(root, 'build') });
   assert.deepEqual(options.ports, [4100, 4101]);
   assert.equal(options.lockWait, 0);
+  assert.equal(options.offline, false);
   assert.ok(!options.out.startsWith(root), 'the default report folder sits outside the site');
+});
+
+test('with --offline a running server must be named as 127.0.0.1, the one host the browser then reaches', (t) => {
+  const root = makeSite(t);
+  const refused = (args, pattern) => assert.throws(() => resolveOptions(root, { offline: true, ...args }), (error) => error.code === EXIT.USAGE && pattern.test(error.message));
+  refused({ before: 'keep', afterUrl: 'https://example.com' }, /--offline reaches 127\.0\.0\.1 alone, and --after-url names example\.com\./);
+  refused({ beforeUrl: 'http://192.168.1.20:4100' }, /--before-url names 192\.168\.1\.20\./);
+  refused({ beforeUrl: 'http://localhost:4100' }, /--before-url names localhost\. Name a server that listens on 127\.0\.0\.1/);
+  const url = 'http://127.0.0.1:4100';
+  const options = resolveOptions(root, { offline: true, before: 'keep', afterUrl: url });
+  assert.deepEqual([options.offline, options.sides.after], [true, { url }]);
+  assert.equal(resolveOptions(root, { offline: true, before: 'keep' }).offline, true);
+  assert.deepEqual(resolveOptions(root, { before: 'keep', afterUrl: 'https://example.com' }).sides.after, { url: 'https://example.com' }, 'without it any server will do');
+});
+
+test('an offline browser takes one resolver switch in place of the usual one, and loses no other switch', () => {
+  const launched = (options) => startBrowser({ launch: (settings) => settings }, '/chrome', options).args;
+  const isResolver = (arg) => arg.startsWith(RESOLVER_SWITCH);
+  assert.deepEqual(launched(), CHROME_ARGS);
+  assert.deepEqual(launched({ offline: false }), CHROME_ARGS);
+  assert.deepEqual(launched({ offline: true }), OFFLINE_ARGS);
+  assert.equal(CHROME_ARGS.filter(isResolver).length, 1);
+  assert.deepEqual(OFFLINE_ARGS.filter(isResolver), ['--host-resolver-rules=MAP * ~NOTFOUND , EXCLUDE 127.0.0.1'], 'of two, Chrome goes by the last');
+  assert.deepEqual(CHROME_ARGS.filter((arg) => !isResolver(arg) && !OFFLINE_ARGS.includes(arg)), []);
+  assert.ok(OFFLINE_ARGS.includes('--webrtc-ip-handling-policy=disable_non_proxied_udp'), 'WebRTC asks no resolver for a number');
+  assert.ok(OFFLINE_ARGS.includes('--no-proxy-server'), 'a proxy on 127.0.0.1 would look every host up itself');
+  assert.ok(!CHROME_ARGS.includes('--no-proxy-server'), 'without --offline the machine\'s own proxy is used as ever');
+});
+
+/** The class Docusaurus puts on the <html> of a doc, of a post and of a Markdown page. */
+const DOC = 'docs-doc-page docs-doc-id-x';
+const POST = 'blog-post-page';
+const MARKDOWN = 'mdx-page';
+
+/** Adds pages to a build of `root`: { '/docs/a': DOC }, each a page of that kind. */
+function addPages(root, build, pages) {
+  const files = Object.entries(pages).map(([page, kind]) => [`${build}${page}/index.html`, pageHtml(PAGE_BODY).replace('<html>', `<html class="${kind}">`)]);
+  writeFiles(root, Object.fromEntries(files));
+}
+
+/** Stands in for the site's own config loader, with the hub's print plugin in the site's plugins and `customFields`. */
+function addConfig(root, customFields) {
+  const siteConfig = { url: 'https://site.test', plugins: [fileURLToPath(new URL('../../plugins/print/index.js', import.meta.url))], customFields };
+  writeFiles(root, {
+    'node_modules/@docusaurus/core/package.json': '{"name":"@docusaurus/core","version":"0.0.0"}',
+    'node_modules/@docusaurus/core/lib/server/config.js': `exports.loadSiteConfig = async () => ({ siteConfig: ${JSON.stringify(siteConfig)} });\n`,
+  });
+}
+
+test('--pages printable: every page of either build that the site prints, and nothing else', async (t) => {
+  const root = makeSite(t);
+  addConfig(root, { forbiddenPrintDocPaths: ['/docs/off'], allowedPrintPagePaths: ['/about'] });
+  addPages(root, 'keep', { '/docs/a': DOC, '/docs/gone': DOC, '/docs/off': DOC, '/tags': 'blog-tags-list-page' });
+  addPages(root, 'build', { '/docs/a': DOC, '/blog/new': POST, '/docs/off': DOC, '/about': MARKDOWN, '/notes': MARKDOWN });
+  const options = resolveOptions(root, { before: 'keep', pages: 'printable' });
+  assert.equal(options.pages, null, 'they are read from the builds');
+  const said = [];
+  const say = (text) => said.push(text);
+  assert.deepEqual(await printablePagesOf(root, options.sides, say), ['/about', '/blog/new', '/docs/a', '/docs/gone']);
+  assert.deepEqual(await printablePagesOf(root, { ...options.sides, after: { url: 'http://127.0.0.1:4100' } }, say), ['/docs/a', '/docs/gone'], 'one folder is enough');
+  assert.deepEqual(said, []);
+  assert.equal(codeOf(() => resolveOptions(root, { before: 'keep', pages: 'printable,/docs/a' })), EXIT.USAGE, 'the word stands alone');
+});
+
+test('--pages printable with nothing to go by is a usage error, and a config that cannot be read is said', async (t) => {
+  const root = makeSite(t);
+  const refused = (pattern) => (error) => error.code === EXIT.USAGE && pattern.test(error.message);
+  const urls = { before: { url: 'http://127.0.0.1:4100' }, after: { url: 'http://127.0.0.1:4101' } };
+  await assert.rejects(printablePagesOf(root, urls, () => {}), refused(/both sides are urls/));
+  const { sides } = resolveOptions(root, { before: 'keep', pages: 'printable' });
+  await assert.rejects(printablePagesOf(root, sides, () => {}), refused(/names no page/));
+  addPages(root, 'build', { '/docs/a': DOC, '/notes': MARKDOWN });
+  const said = [];
+  assert.deepEqual(await printablePagesOf(root, sides, (text) => said.push(text)), ['/docs/a', '/notes']);
+  assert.match(said.join('\n'), /^shared:compare: The site's @docusaurus\/core could not be loaded .* So every doc, post and Markdown page of the builds is compared\.$/);
 });
 
 test('a range that starts on a port Chrome refuses serves past it, and a server on one is a usage error', (t) => {
@@ -356,6 +438,26 @@ test('a failed view prints why, and a console change prints its side', () => {
   assert.ok(text.includes('/ dark, gone: old'));
 });
 
+test('a page cut short is named once for all its views, with how far it was read', () => {
+  const long = { pagePath: '/docs/long', elementsBefore: 66302, elementsAfter: 66302, readBefore: 40000, readAfter: 40000 };
+  const cut = view({ ...long, kind: VIEW.CUT });
+  assert.equal(viewLines(cut)[0], '/docs/long dark: the same as far as it was read, 40000 of 66302 elements');
+  const changed = view({ ...long, theme: 'light', kind: VIEW.CHANGED, changedElements: 1, elementsBefore: 66310, elementsAfter: 66310 });
+  const text = summaryOf([cut, changed, view()], VERDICT.READ);
+  assert.ok(text.includes('\nNot read to the end') || text.startsWith('Not read to the end'), text);
+  assert.ok(text.includes('  /docs/long: read 40000 of 66310 elements, in 2 views'), text);
+  assert.equal(text.split('/docs/long: read').length, 2);
+  assert.ok(text.endsWith(VERDICT.READ));
+  assert.ok(!summaryOf([view({ kind: VIEW.CHANGED, changedElements: 1 })], VERDICT.READ).includes('Not read to the end'));
+});
+
+test('the list is printed on Node 20 too, which has no Map.groupBy', (t) => {
+  withoutGroupBy(t);
+  const cut = view({ kind: VIEW.CUT, elementsBefore: 50000, elementsAfter: 50000, readBefore: 40000, readAfter: 40000 });
+  const text = summaryOf([cut, { ...cut, pagePath: '/b/' }, { ...cut, theme: 'light' }], VERDICT.READ);
+  assert.ok(text.includes('  /: read 40000 of 50000 elements, in 2 views\n  /b/: read 40000 of 50000 elements, in 1 view\n'), text);
+});
+
 test('a long list stops at its limit and says how many are left', () => {
   const groups = Array.from({ length: 45 }, (unused, index) => ({ selector: `s${index}`, property: 'color', before: 'a', after: 'b', elements: 1 }));
   const text = summaryOf([view({ kind: VIEW.CHANGED, changedElements: 45, groups })], VERDICT.READ);
@@ -420,17 +522,6 @@ test('a stopped browser whose helper still holds its output lets the run end', (
   assert.equal(result.status, 0, `the stop did not end within ${STOP_LIMIT_MS} ms: ${result.stderr}`);
   assert.ok(Date.now() - started < STOP_LIMIT_MS);
 });
-
-/** Why the browser tests cannot run here, or false. No path, so a skip reads the same on any machine. */
-async function whyNoBrowser() {
-  try {
-    await loadPuppeteer();
-    requireChrome();
-    return false;
-  } catch {
-    return 'no puppeteer-core in the cache, or no Chrome';
-  }
-}
 
 /** The environment of a browser run: its own lock, unless a test hands one in. */
 function runEnv(t, extra = {}) {
@@ -679,6 +770,105 @@ test('in a browser: a blocked host is never reached, whatever the network does',
   const root = makeSite(t, { after: `${PAGE_BODY}<img src="https://giscus.app/never.png">` });
   const { report } = await runScript(t, root, ['--before', 'keep']);
   assert.ok(report.views[0].onlyAfter.some((message) => message.includes('ERR_NAME_NOT_RESOLVED')), JSON.stringify(report.views[0]));
+});
+
+test('in a browser: --offline reaches no other host, by name or by number, and says so; without it both are reached', { skip: noBrowser }, async (t) => {
+  // Two hosts that are no 127.0.0.1 and still this machine, so the test asks nothing of any other.
+  const asked = new Set();
+  const server = http.createServer((request, response) => {
+    asked.add(request.url);
+    response.end();
+  });
+  const listens = await new Promise((resolve) => {
+    server.once('error', () => resolve(false));
+    server.listen(0, '::1', () => resolve(true));
+  });
+  if (!listens) {
+    t.skip('this machine has no address of its own but 127.0.0.1');
+    return;
+  }
+  t.after(() => new Promise((resolve) => { server.close(resolve); server.closeAllConnections(); }));
+  const { port } = server.address();
+  const body = `${PAGE_BODY}<img src="http://localhost:${port}/by-name.png"><img src="http://[::1]:${port}/by-number.png">`;
+  const root = makeSite(t, { after: body });
+  fs.writeFileSync(path.join(root, 'keep/index.html'), pageHtml(body));
+
+  const offline = await runScript(t, root, ['--before', 'keep', '--offline']);
+  assert.equal(offline.code, EXIT.OK, offline.text);
+  assert.deepEqual([...asked], [], 'no request arrived');
+  assert.equal(offline.report.offline, true);
+  assert.match(offline.text, /, offline: no host but 127\.0\.0\.1 is reached/);
+
+  const online = await runScript(t, root, ['--before', 'keep']);
+  assert.equal(online.code, EXIT.OK, online.text);
+  assert.deepEqual([...asked].sort(), ['/by-name.png', '/by-number.png']);
+  assert.equal(online.report.offline, false);
+  assert.ok(!online.text.includes('offline'), online.text);
+});
+
+/** A proxy on 127.0.0.1 that passes nothing on: `asked` is what it was asked for, a host or a whole address. */
+async function startProxy(t) {
+  const asked = [];
+  const proxy = http.createServer((request, response) => {
+    asked.push(request.url);
+    response.statusCode = 502;
+    response.end();
+  });
+  proxy.on('connect', (request, socket) => {
+    asked.push(request.url);
+    socket.on('error', () => {});
+    socket.end('HTTP/1.1 502 Bad Gateway\r\n\r\n');
+  });
+  await new Promise((resolve) => { proxy.listen(0, '127.0.0.1', resolve); });
+  t.after(() => new Promise((resolve) => { proxy.close(resolve); proxy.closeAllConnections(); }));
+  return { asked, port: proxy.address().port };
+}
+
+/** A script that starts the real Chrome with a proxy, as the settings of a machine can give it one. */
+function chromeBehind(t, port) {
+  const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'compare-chrome-'));
+  t.after(() => fs.rmSync(folder, { recursive: true, force: true }));
+  const file = path.join(folder, 'chrome.sh');
+  fs.writeFileSync(file, `#!/bin/bash\nexec ${JSON.stringify(requireChrome())} --proxy-server=http://127.0.0.1:${port} "$@"\n`, { mode: 0o755 });
+  return file;
+}
+
+test('in a browser: --offline hands nothing to a proxy of this machine; without it the proxy is asked for each host of a page', { skip: noBrowser }, async (t) => {
+  const { asked, port } = await startProxy(t);
+  // Names that no machine has. The proxy answers for them, so nothing is asked of any other machine either way.
+  const body = `${PAGE_BODY}<img src="http://plain.test/a.png"><img src="https://closed.test/a.png">`;
+  const root = makeSite(t, { after: body });
+  fs.writeFileSync(path.join(root, 'keep/index.html'), pageHtml(body));
+  const env = runEnv(t, { [CHROME_ENV]: chromeBehind(t, port) });
+
+  const offline = await runScript(t, root, ['--before', 'keep', '--offline'], env);
+  assert.equal(offline.code, EXIT.OK, offline.text);
+  assert.deepEqual(asked, [], 'no request of the page, and none of the browser\'s own');
+
+  const online = await runScript(t, root, ['--before', 'keep'], env);
+  assert.equal(online.code, EXIT.OK, online.text);
+  assert.deepEqual([...new Set(asked.filter((address) => address.includes('.test')))].sort(), ['closed.test:443', 'http://plain.test/a.png']);
+});
+
+test('in a browser: --pages printable loads the pages the builds mark, and no other', { skip: noBrowser }, async (t) => {
+  const root = makeSite(t);
+  addConfig(root, { forbiddenPrintDocPaths: ['/docs/off'] });
+  for (const build of ['keep', 'build']) addPages(root, build, { '/docs/a': DOC, '/docs/off': DOC });
+  const { code, text, report } = await runScript(t, root, ['--before', 'keep', '--pages', 'printable']);
+  assert.equal(code, EXIT.OK, text);
+  assert.deepEqual([report.pages, report.views.length], [['/docs/a'], 4]);
+  assert.ok(text.trim().endsWith('0 changed'), text);
+});
+
+test('in a browser: a change past the last element read, below the screenshot, is never 0 changed', { skip: noBrowser }, async (t) => {
+  const long = (color) => `${'<i></i>'.repeat(MAX_ELEMENTS)}<div style="height: ${SCREENSHOT_HEIGHT * 2}px"></div><b style="color: ${color}">end</b>`;
+  const root = makeSite(t, { after: long('red') });
+  fs.writeFileSync(path.join(root, 'keep/index.html'), pageHtml(long('blue')));
+  const { code, text, report } = await runScript(t, root, ['--before', 'keep']);
+  assert.equal(code, EXIT.TO_READ, text);
+  assert.equal(report.verdict, VERDICT.READ);
+  assert.deepEqual(report.views.map((one) => [one.kind, one.readAfter]), Array(4).fill([VIEW.CUT, MAX_ELEMENTS]));
+  assert.ok(text.includes(`  /: read ${MAX_ELEMENTS} of ${report.views[0].elementsAfter} elements, in 4 views`), text);
 });
 
 test('in a browser: a dead server is red, exit 3, never 0 changed', { skip: noBrowser }, async (t) => {

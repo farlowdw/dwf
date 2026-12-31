@@ -244,7 +244,7 @@ export async function runPdfs({ root, plan, env = process.env, emit = (line) => 
       });
       stops.add(async () => watch.stop());
       const origin = await startSource({ source: plan.source, root, ports: plan.ports, offline: plan.offline, stops });
-      const browser = await launchBrowser(puppeteer, executablePath);
+      const browser = await launchBrowser(puppeteer, executablePath, { offline: plan.offline, origin });
       stops.add(() => stopBrowser(browser));
       chrome = await browser.version();
       say(`${path.basename(root)}: ${counted(picked.length, 'page')} to print of ${printable.length} printable (${off} switched off by the site, ` +

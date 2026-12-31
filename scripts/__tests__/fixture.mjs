@@ -15,6 +15,8 @@
  *     fixture.answerFromNpm('3.11.0');               what the stand-in for npm says next; null fails
  *     fixture.uninstall('react');  fixture.uninstall();  one stand-in package off the disk, or all of them
  *     const server = await startServer(t, site);     a real server, gone when the test ends
+ *     const noBrowser = await whyNoBrowser();        what a browser test is skipped for, or false
+ *     withoutGroupBy(t);                             the rest of the test runs without Map.groupBy, as Node 20 does
  *
  * Every site sits below one node_modules of stand-ins, one package.json for each name of the hub's RANGES, so
  * a site reads as installed the way a real one does after its npm ci: node, and the scripts, look in the
@@ -42,6 +44,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { loadPuppeteer, requireChrome } from '../lib/compareBrowser.mjs';
 import { SITE_LINES, VERIFY_LINE, VERIFY_LINE_NAME } from '../lib/joinSettings.mjs';
 import { loadRequirementsText } from '../lib/requirements.mjs';
 import { NPM_COMMAND_ENV, REMOTE_URL_ENV, WORD_LIST_ENV } from '../lib/settings.mjs';
@@ -363,6 +366,25 @@ export function startServer(t, cwd, { program = process.execPath } = {}) {
     child.stdout.once('data', () => resolve(child));
     child.once('exit', (code) => reject(new Error(`the server ended before it listened: ${code}`)));
   });
+}
+
+/** Why a test that needs a real Chrome cannot run here, for its `skip`, or false. No path, so a skip reads the same on any machine. */
+export async function whyNoBrowser() {
+  try {
+    await loadPuppeteer();
+    requireChrome();
+    return false;
+  } catch {
+    return 'no puppeteer-core in the cache, or no Chrome';
+  }
+}
+
+/** Takes Map.groupBy away until the test ends. A site's package.json allows Node 20, which has none, and a newer one runs this. */
+export function withoutGroupBy(t) {
+  const held = Object.getOwnPropertyDescriptor(Map, 'groupBy');
+  if (held === undefined) return;
+  delete Map.groupBy;
+  t.after(() => Object.defineProperty(Map, 'groupBy', held));
 }
 
 /** Runs a script in a folder: { status, stdout, stderr, output }. */

@@ -62,6 +62,28 @@ export const READER_THEME = 'dark';
 /** The window a page is loaded in, as a desktop reader has it. */
 export const VIEWPORT = Object.freeze({ width: 1280, height: 900, deviceScaleFactor: 1 });
 
+/**
+ * The display scales --scale takes: how many device pixels Chrome lays a page out with for one CSS px. 1 is a plain
+ * screen, 1.5 a window at 150 %, 2 a dense (Retina) screen. It is the browser's own scale: VIEWPORT's
+ * deviceScaleFactor only changes what a page is told, never how it is laid out.
+ */
+export const SCALES = Object.freeze([1, 1.5, 2]);
+
+/**
+ * The check that the scale took hold reads a border this thin, in px. Chrome draws no border thinner than one device
+ * pixel, so at every scale under 100 its used width is one device pixel: one over the scale, in px. A thicker border
+ * will not do, because it is rounded down to whole device pixels: 1.5px comes out the same at a scale of 1.5 and of 3.
+ */
+export const HAIRLINE_PX = 0.01;
+
+/** How far the scale read from that border may lie from the run's own: a used width has six digits. */
+export const SCALE_SLACK = 0.001;
+
+/** The files a run leaves in its out folder: a line per print, the summary, and what --against found. */
+export const LINES_FILE = 'prints.jsonl';
+export const SUMMARY_FILE = 'summary.json';
+export const AGAINST_FILE = 'against.json';
+
 /** CSS px per inch, and PDF points per inch. */
 export const PX_PER_IN = 96;
 export const PT_PER_IN = 72;

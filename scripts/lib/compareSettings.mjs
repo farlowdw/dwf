@@ -7,7 +7,8 @@
  *   Edit the constant and its comment. COMPUTED_PROPERTIES is the list a change must show up in, so a
  *   property missing here is a change nobody sees. A page that still reads differently between two
  *   copies of one build is a stabiliser missing here (STABILITY_CSS, SKIP_SELECTORS, BUSY_SELECTORS), or,
- *   for pixels the page draws the same and the browser does not, a switch in CHROME_ARGS. The three *_ENV variables point a machine at other places. The defaults name no site and no user.
+ *   for pixels the page draws the same and the browser does not, a switch in CHROME_ARGS. What --offline closes:
+ *   OFFLINE_ARGS. The three *_ENV variables point a machine at other places. The defaults name no site and no user.
  *   A new Chrome may refuse other ports: CHROME_REFUSED_PORTS says where its list comes from.
  */
 
@@ -53,7 +54,7 @@ export const COMPUTED_PROPERTIES = Object.freeze([
 export const SUB_PIXEL_PROPERTIES = new Set(['width', 'height']);
 export const SUB_PIXEL_TOLERANCE_PX = 1;
 
-/** No page is read past this many elements. A page cut short says so in its notes. */
+/** No page is read past this many elements. A page cut short is on the list to read, never "0 changed". */
 export const MAX_ELEMENTS = 40_000;
 
 /** A selector prints its tag and this many classes, within this many characters. */
@@ -181,6 +182,9 @@ export const BLOCKED_HOSTS = Object.freeze([
 
 const HOST_RULES = BLOCKED_HOSTS.map((host) => `MAP ${host} ~NOTFOUND`).join(', ');
 
+/** Chrome's switch for where each host is found. A browser takes one: of two, Chrome goes by the last. */
+export const RESOLVER_SWITCH = '--host-resolver-rules=';
+
 /**
  * How the browser starts. `--disable-partial-raster` has it redraw a whole tile of the page each time part of
  * that tile changes. Without it, it redraws only the changed part over the old pixels, and the shaded edge of a
@@ -197,11 +201,33 @@ export const CHROME_ARGS = Object.freeze([
   '--disable-background-timer-throttling',
   '--disable-backgrounding-occluded-windows',
   '--disable-renderer-backgrounding',
-  `--host-resolver-rules=${HOST_RULES}`,
+  `${RESOLVER_SWITCH}${HOST_RULES}`,
 ]);
 
 /** Where the servers listen. Pages never leave this machine. */
 export const SERVE_HOST = '127.0.0.1';
+
+/**
+ * The switches that leave a browser one host to reach, whether a page gives a host by its name or by its number. The
+ * resolver's holds for every request a page can make, a web socket's and the far end of a redirect too. Two things go
+ * round it, and a switch stops each. WebRTC sends its UDP packets to a number without asking the resolver. A proxy set
+ * on this machine looks every host up itself, and one that listens on SERVE_HOST, as a filter's or a debugging tool's
+ * does, would be reached: the browser uses none. Tried on Chrome 156 and 159, against a listener on the machine's own
+ * network address and against a proxy on SERVE_HOST. An address in brackets goes without them in the resolver's rule.
+ */
+export function onlyHostSwitches(host) {
+  return [
+    `${RESOLVER_SWITCH}MAP * ~NOTFOUND , EXCLUDE ${host.replace(/^\[|\]$/g, '')}`,
+    '--webrtc-ip-handling-policy=disable_non_proxied_udp',
+    '--no-proxy-server',
+  ];
+}
+
+/** How the browser starts with --offline: the resolver's switch is replaced, never joined by a second one. */
+export const OFFLINE_ARGS = Object.freeze([
+  ...CHROME_ARGS.filter((arg) => !arg.startsWith(RESOLVER_SWITCH)),
+  ...onlyHostSwitches(SERVE_HOST),
+]);
 
 /** With no --ports the system picks a free port. A range walks past these, the dev servers' ports. */
 export const RESERVED_PORTS = Object.freeze([3000, 3010, 3221, 3222, 5000, 7000, 8888, 8890]);
@@ -213,7 +239,8 @@ export const COMPARE_SIDES = 2;
  * Ports Chrome never loads a page from: it stops at net::ERR_UNSAFE_PORT before it connects. A range walks past
  * these too, so `--ports 6000-6009` serves on 6001. With no --ports the system picks a port far above them all.
  * The list is kRestrictedPorts in Chromium's net/base/port_util.cc at Chrome 156, without its 0, which no range
- * holds. The Fetch standard's list also names 4190 and 6679, and Chrome 156 loads both, so they are not here.
+ * holds, and Chrome 159 refuses the same ones: every port was tried in both. The Fetch standard's list also names
+ * 4190 and 6679, and neither Chrome refuses them, so they are not here.
  * To change it: copy the numbers from that file at the new Chrome's tag. A browser test in compare.test.mjs
  * loads each port here in the compare's own browser and reads the refusal.
  */

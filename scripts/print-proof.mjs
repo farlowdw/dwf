@@ -15,17 +15,25 @@
  *     out);
  *   - the restore: the page after leaving the edition against the page before it, and a second round;
  *   - the issues the engine logged (its report() when it has one; else its facts, as counts);
- *   - timings, and the sheet scans: stranded headings, early breaks, ink in the margins, blank sheets.
+ *   - timings, the boxes a sheet cuts, and the sheet scans: stranded headings, early breaks, ink in the margins, blank
+ *     sheets.
  *
  *     npm run shared:print-proof -- --tones light --papers letter --presets complete
  *     npm run shared:print-proof -- --pages /docs/intro --options '{"ink":"gray"}' --presets ''
  *     npm run shared:print-proof -- --build build --url http://127.0.0.1:4100 --only '/docs/*' --jobs 2
+ *     npm run shared:print-proof -- --scale 2 --out ../proof-2x --against ../proof-1x
+ *
+ * A count must hold on a dense screen too, so --scale starts Chrome at another display scale. On a blank page the run
+ * first reads the scale Chrome really lays pages out at, and stops when it is not the one asked for: the prints of a
+ * page are the same at every scale when nothing is wrong, so a switch that did nothing would read as a pass.
  *
  * Output: one JSON line per print on stdout, then one summary line; the same lines in <out>/prints.jsonl and
- * <out>/summary.json, and every PDF in <out>/pdf. A line per print on stderr says how it went. It exits 0 when
+ * <out>/summary.json, and every PDF in <out>/pdf. A line per print on stderr says how it went. With --against, the
+ * prints that are not what an earlier run made of them are listed last, and in <out>/against.json. It exits 0 when
  * every threshold held (--allow sets them; by default every count exact, every contents number right, nothing
  * shrunk, nothing too wide, every page restored, both ways in alike, nothing lost from the PDF with the options step
- * open) and 3 when one did not or a print failed; other codes are in lib/exitCodes.mjs.
+ * open) and 3 when one did not or a print failed; with every threshold held, 8 when --against found something to read.
+ * Other codes are in lib/exitCodes.mjs.
  *
  * It installs nothing. Chrome and puppeteer-core are shared:compare's (the cache folder and the three
  * DOCUSAURUS_SHARED_ variables of lib/compareSettings.mjs). PDFs are read with the site's own pdfjs-dist, or
@@ -38,7 +46,8 @@
  *   A new option: lib/print/proofOptions.mjs. Every number: lib/print/proofSettings.mjs. How a page is driven:
  *   lib/print/proofBrowser.mjs; how a PDF is read: lib/print/proofPdf.mjs, and its bookmarks and tags counted:
  *   lib/print/proofStructure.mjs; what is concluded: lib/print/proofJudge.mjs and lib/print/proofScan.mjs; the order
- *   of the prints: lib/print/proofRun.mjs.
+ *   of the prints: lib/print/proofRun.mjs; what two runs are compared by: lib/print/proofAgainst.mjs. What a run says
+ *   of itself, in its first line and in its summary: runFacts.
  */
 
 import fs from 'node:fs';
@@ -51,20 +60,18 @@ import { CHROME_ENV, chromePath, sweepLockPath } from './lib/compareSettings.mjs
 import { EXIT, ScriptError, runScript } from './lib/exitCodes.mjs';
 import { refuseNpmKeptOptions } from './lib/npmArgs.mjs';
 import { counted } from './lib/phrases.mjs';
-import { launchBrowser } from './lib/print/proofBrowser.mjs';
-import { summarize } from './lib/print/proofJudge.mjs';
+import { againstWords, compareRuns, readRun } from './lib/print/proofAgainst.mjs';
+import { launchBrowser, layoutScale } from './lib/print/proofBrowser.mjs';
+import { scaleProblem, summarize } from './lib/print/proofJudge.mjs';
 import { FLAGS, USAGE, parseProofArgs, resolveProof } from './lib/print/proofOptions.mjs';
 import { buildPages, pickPages } from './lib/print/proofPages.mjs';
 import { loadPdfjs } from './lib/print/proofPdf.mjs';
 import { progressLine, runPrints } from './lib/print/proofRun.mjs';
-import { checkDisk, makeStops, makeWatch, stopOnSignals } from './lib/print/proofSafety.mjs';
-import { STALL_MS } from './lib/print/proofSettings.mjs';
+import { checkDisk, makeStops, makeWatch, stopOnSignals, withLimit } from './lib/print/proofSafety.mjs';
+import { AGAINST_FILE, LIMITS_MS, LINES_FILE, STALL_MS, SUMMARY_FILE } from './lib/print/proofSettings.mjs';
 import { startSource } from './lib/print/proofServe.mjs';
 import { decidePages, siteRules } from './lib/print/proofSite.mjs';
 import { BUILD_ENTRY } from './lib/settings.mjs';
-
-const LINES_FILE = 'prints.jsonl';
-const SUMMARY_FILE = 'summary.json';
 
 /** puppeteer-core from the cache, or a refusal in this command's words with the line that fills the cache. */
 async function loadDriver(env) {
@@ -84,6 +91,20 @@ function chromeOf(env) {
   return found;
 }
 
+/** Refuses to print with a Chrome that does not lay pages out at the run's display scale (--scale). */
+export async function checkScale(browser, scale) {
+  let read;
+  try {
+    read = await withLimit(layoutScale(browser), LIMITS_MS.handle, 'the blank page');
+  } catch (error) {
+    throw new ScriptError(`The display scale of Chrome could not be read: ${error.message}. Nothing was printed.`, EXIT.REFUSED);
+  }
+  const problem = scaleProblem(scale, read);
+  if (problem === null) return;
+  throw new ScriptError(`${problem} (--scale). Nothing was printed. A script that ${CHROME_ENV} names can drop a switch of Chrome's or ` +
+    'set one: name Chrome itself there.', EXIT.REFUSED);
+}
+
 /** The pages to print: those named, or every printable page of the build, after --only and --limit. */
 export function pagesOf(plan) {
   const folder = plan.source.folder;
@@ -94,6 +115,33 @@ export function pagesOf(plan) {
   if (plan.pages !== null) return { pages: pickPages(plan.pages.map((page) => ({ page, kind: null })), plan), other: 0 };
   const { printable, other } = buildPages(folder);
   return { pages: pickPages(printable, plan), other };
+}
+
+/** What a run says of itself: its summary's `run`, which the start line is made of too. `pages` is how many it prints. */
+export function runFacts({ plan, pages, chrome, pdfjs, origin }) {
+  return {
+    chrome, scale: plan.scale, puppeteer: PUPPETEER_VERSION, pdfjs, node: process.version, origin, pages,
+    tones: plan.tones, papers: plan.papers, variants: plan.variants.map((variant) => variant.label), pin: plan.pin, offline: plan.offline,
+    studioPath: plan.studioPath !== false, dialogPrint: plan.dialogPrint !== false, inject: plan.source.inject !== undefined, out: plan.out,
+  };
+}
+
+/** The line a run starts with. `other` is how many pages of the build are not printable. */
+export function startWords(site, run, other) {
+  const prints = run.pages * run.tones.length * run.papers.length * run.variants.length;
+  return `${site}: ${counted(run.pages, 'page')} (${other} other pages of the build left out), ${counted(prints, 'print')}, ` +
+    `${run.chrome} at a display scale of ${run.scale}, pdfjs-dist ${run.pdfjs ?? 'absent'}, from ${run.origin}, into ${run.out}`;
+}
+
+/**
+ * The file a run's lines go into, empty. What an earlier run into the folder concluded goes away with its lines: it is
+ * not this run's, and --against reads a summary with its lines.
+ */
+export function openLines(out) {
+  const linesFile = path.join(out, LINES_FILE);
+  fs.writeFileSync(linesFile, '');
+  for (const file of [SUMMARY_FILE, AGAINST_FILE]) fs.rmSync(path.join(out, file), { force: true });
+  return linesFile;
 }
 
 /**
@@ -136,9 +184,32 @@ export function summaryWords(summary) {
   ];
 }
 
+/** The exit code of a run that ended: a failure of the proof's own wins over anything --against found. */
+export function exitOf(summary, found) {
+  if (!summary.pass) return EXIT.CHECKS;
+  return found?.toRead ? EXIT.TO_READ : EXIT.OK;
+}
+
+/**
+ * Ends a run whose prints are all made: its summary, then what --against finds, each written into the out folder and
+ * said. `earlier` is the run to hold it against, or null. Returns the exit code.
+ */
+export function endRun({ plan, lines, ms, run, earlier, emit, say }) {
+  const summary = { ...summarize(lines, plan.allow, ms), run };
+  fs.writeFileSync(path.join(plan.out, SUMMARY_FILE), `${JSON.stringify(summary, null, 2)}\n`);
+  emit(summary);
+  summaryWords(summary).forEach((words) => say(words));
+  if (earlier === null) return exitOf(summary, null);
+  const found = compareRuns(earlier, { folder: plan.out, lines, run });
+  fs.writeFileSync(path.join(plan.out, AGAINST_FILE), `${JSON.stringify(found, null, 2)}\n`);
+  againstWords(found).forEach((words) => say(words));
+  return exitOf(summary, found);
+}
+
 /** Runs every print of the plan, stops everything it started, and returns the exit code. */
 export async function runProof({ root, plan, env = process.env, emit = (line) => process.stdout.write(`${JSON.stringify(line)}\n`), say = (text) => console.error(text) }) {
   checkDisk(plan.out);
+  const earlier = plan.against === null ? null : readRun(plan.against);
   const { pages: picked, other } = pagesOf(plan);
   const pages = decidePages(plan.source.folder, picked, await siteRules(root, say));
   if (pages.length === 0) throw new ScriptError('No page is left to print: check --pages, --only and --limit.', EXIT.USAGE);
@@ -170,14 +241,13 @@ export async function runProof({ root, plan, env = process.env, emit = (line) =>
     });
     stops.add(async () => watch.stop());
     const origin = await startSource({ source: plan.source, root, ports: plan.ports, offline: plan.offline, stops });
-    const browser = await launchBrowser(puppeteer, executablePath);
+    const browser = await launchBrowser(puppeteer, executablePath, { scale: plan.scale, offline: plan.offline, origin });
     stops.add(() => stopBrowser(browser));
     const chrome = await browser.version();
-    const prints = pages.length * plan.tones.length * plan.papers.length * plan.variants.length;
-    say(`${path.basename(root)}: ${counted(pages.length, 'page')} (${other} other pages of the build left out), ${counted(prints, 'print')}, ` +
-      `${chrome}, pdfjs-dist ${pdf?.version ?? 'absent'}, from ${origin}, into ${plan.out}`);
-    const linesFile = path.join(plan.out, LINES_FILE);
-    fs.writeFileSync(linesFile, '');
+    await checkScale(browser, plan.scale);
+    const run = runFacts({ plan, pages: pages.length, chrome, pdfjs: pdf?.version ?? null, origin });
+    say(startWords(path.basename(root), run, other));
+    const linesFile = openLines(plan.out);
     const lines = await runPrints({
       browser, origin, pages, plan, pdfjs: pdf?.pdfjs ?? null, out: plan.out, beat: watch.beat, stopped: () => stoppedBy !== null,
       emit: (line, number, total) => {
@@ -190,16 +260,7 @@ export async function runProof({ root, plan, env = process.env, emit = (line) =>
       say(`print-proof: stopped by ${stoppedBy} after ${counted(lines.length, 'print')}; their lines are in ${linesFile}. No summary was written.`);
       return EXIT.UNEXPECTED;
     }
-    const run = {
-      chrome, puppeteer: PUPPETEER_VERSION, pdfjs: pdf?.version ?? null, node: process.version, origin, pages: pages.length,
-      tones: plan.tones, papers: plan.papers, variants: plan.variants.map((variant) => variant.label), pin: plan.pin, offline: plan.offline,
-      studioPath: plan.studioPath !== false, dialogPrint: plan.dialogPrint !== false, inject: plan.source.inject !== undefined, out: plan.out,
-    };
-    const summary = { ...summarize(lines, plan.allow, Math.round(performance.now() - started)), run };
-    fs.writeFileSync(path.join(plan.out, SUMMARY_FILE), `${JSON.stringify(summary, null, 2)}\n`);
-    emit(summary);
-    summaryWords(summary).forEach((words) => say(words));
-    return summary.pass ? EXIT.OK : EXIT.CHECKS;
+    return endRun({ plan, lines, ms: Math.round(performance.now() - started), run, earlier, emit, say });
   } finally {
     await stops.run();
     stopListening();
