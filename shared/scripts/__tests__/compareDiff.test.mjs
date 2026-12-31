@@ -10,7 +10,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
-  VERDICT, VIEW, diffView, firstStructureDifference, isSubPixel, mergeGroups, selectorOf, verdictOf,
+  VERDICT, VIEW, cutSides, diffView, firstStructureDifference, isSubPixel, mergeGroups, selectorOf, verdictOf,
 } from '../lib/compareDiff.mjs';
 import { COMPUTED_PROPERTIES } from '../lib/compareSettings.mjs';
 
@@ -137,6 +137,28 @@ test('a console line on one side only is a change, and on both sides it is not',
   assert.equal(diff(load([row()], { console: ['shared'] }), load([row()], { console: ['shared'] })).kind, VIEW.SAME);
 });
 
+test('a page that was not read to its end is a list to read, never 0 changed, however alike the part read was', () => {
+  const rows = () => [row(), row('p')];
+  const cut = diff(load(rows(), { total: 5 }), load(rows(), { total: 5 }));
+  assert.equal(cut.kind, VIEW.CUT);
+  assert.equal(verdictOf([cut, diff(load(rows()), load(rows()))]), VERDICT.READ);
+  assert.deepEqual([cut.elementsBefore, cut.readBefore, cut.elementsAfter, cut.readAfter], [5, 2, 5, 2]);
+  assert.deepEqual(cutSides(cut), [{ read: 2, of: 5 }, { read: 2, of: 5 }]);
+  const whole = diff(load(rows()), load(rows()));
+  assert.deepEqual([whole.kind, cutSides(whole), verdictOf([whole])], [VIEW.SAME, [], VERDICT.NONE]);
+});
+
+test('a page cut short still says what the part read shows, and stays red when it did not load', () => {
+  const long = (rows, extra = {}) => load(rows, { total: 5, ...extra });
+  const changed = diff(long([row(), row('p')]), long([row(), row('p', '', { color: 'y' })]));
+  assert.deepEqual([changed.kind, changed.changedElements, cutSides(changed).length], [VIEW.CHANGED, 1, 2]);
+  const longer = diff(load([row(), row('p')]), long([row(), row('p')]));
+  assert.deepEqual([longer.kind, cutSides(longer)], [VIEW.STRUCTURE, [{ read: 2, of: 5 }]], 'the side that was read whole is not named');
+  const dead = diff(load([], { failure: 'the server answered 404' }), long([row()]));
+  assert.deepEqual([dead.kind, verdictOf([dead])], [VIEW.FAILED, VERDICT.RED]);
+  assert.deepEqual(cutSides({ elementsBefore: 5, elementsAfter: 5 }), [], 'a report from before this says nothing of it');
+});
+
 test('notes keep their side', () => {
   const view = diff(load([row()], { notes: ['fonts not settled'] }), load([row()]));
   assert.deepEqual(view.notes, ['before: fonts not settled']);
@@ -171,6 +193,7 @@ test('the verdict is 0 changed, a list to read or red, and red wins', () => {
   assert.equal(verdictOf([view(VIEW.SAME), view(VIEW.SAME)]), VERDICT.NONE);
   assert.equal(verdictOf([view(VIEW.SAME), view(VIEW.CHANGED)]), VERDICT.READ);
   assert.equal(verdictOf([view(VIEW.STRUCTURE)]), VERDICT.READ);
+  assert.equal(verdictOf([view(VIEW.SAME), view(VIEW.CUT)]), VERDICT.READ);
   assert.equal(verdictOf([view(VIEW.CHANGED), view(VIEW.FAILED)]), VERDICT.RED);
   assert.equal(VERDICT.NONE, '0 changed');
 });

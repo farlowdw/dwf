@@ -22,7 +22,7 @@ import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { EXIT, ScriptError } from './exitCodes.mjs';
 import {
-  BROWSER_START_TIMEOUT_MS, BROWSER_STOP_TIMEOUT_MS, CHROME_ARGS, CHROME_ENV, chromePath, comparePackagesFolder,
+  BROWSER_START_TIMEOUT_MS, BROWSER_STOP_TIMEOUT_MS, CHROME_ARGS, CHROME_ENV, OFFLINE_ARGS, chromePath, comparePackagesFolder,
 } from './compareSettings.mjs';
 
 const require = createRequire(import.meta.url);
@@ -71,13 +71,13 @@ export function requireChrome(env = process.env) {
   throw new ScriptError(`No Chrome found. Nothing was compared. Set ${CHROME_ENV} to its path.`, EXIT.REFUSED);
 }
 
-/** Starts one Chrome. This script handles signals itself, so it can stop things in order. */
-export function startBrowser(puppeteer, executablePath) {
+/** Starts one Chrome, which `offline` keeps on this machine. This script handles signals itself, so it can stop things in order. */
+export function startBrowser(puppeteer, executablePath, { offline = false } = {}) {
   return puppeteer.launch({
     executablePath,
     headless: true,
     pipe: true,
-    args: [...CHROME_ARGS],
+    args: [...(offline ? OFFLINE_ARGS : CHROME_ARGS)],
     timeout: BROWSER_START_TIMEOUT_MS,
     protocolTimeout: BROWSER_START_TIMEOUT_MS * 3,
     handleSIGINT: false,

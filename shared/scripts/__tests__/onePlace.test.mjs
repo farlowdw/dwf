@@ -42,7 +42,6 @@ const SEPARATE_ON_PURPOSE = Object.freeze({
   CHECK_FLAG: OWN_OPTIONS,
   OFFLINE_FLAG: OWN_OPTIONS,
   YES_FLAG: OWN_OPTIONS,
-  FLAGS: "the same words over each file's own VALUE_FLAGS",
   usageError: "the same words over each file's own USAGE",
   WHOLE_NUMBER: 'each command checks the numbers typed after it',
   EXIT_CLEAN: BUILD_CHECK_CODES,

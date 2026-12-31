@@ -15,12 +15,14 @@
  * domain, which cannot hold one.
  *
  * HOW TO CHANGE IT
- *   The steps and their order: hostingBlock. The wall's place in Netlify's pages: WALL_LINES. What the site
- *   answers after the deploy: ANSWER_LINE. The last line comes from lib/deployLine.mjs, so it stays the
- *   line `shared:bump` prints.
+ *   The steps and their order: hostingBlock. The wall's place in Netlify's pages: WALL_LINES. The last line, and
+ *   what the site answers after the deploy: deployLines. That line deploys the build as it stands, so it runs by
+ *   hand what netlify.toml's build command runs after a build: BUILD_CHECK_LINE, and on a public site the public
+ *   check, which lib/deployLine.mjs puts in front of the line `shared:bump` prints.
  */
 
 import { deployLine } from './deployLine.mjs';
+import { BUILD_CHECK_LINE } from './joinSettings.mjs';
 import { NETLIFY_HOST_END } from './newSiteSettings.mjs';
 import { PLAIN_WORD } from './phrases.mjs';
 
@@ -92,13 +94,13 @@ function domainLines(domain) {
   return [`and netlify api updateSite --data "${data}"`];
 }
 
-/** The one chained line: a build, the deploy, and what the address answers: the domain, or the real project's. */
+/** The one chained line: a build, its check, the deploy, and what the address answers: the domain, or the real project's. */
 function deployLines({ root, url, publicSite }, domain) {
   const answer = publicSite ? '200' : '401, the wall';
   const address = domain === null ? `https://${PROJECT_VARIABLE}${NETLIFY_HOST_END}` : url;
   return [
     `# It ends by printing what the site answers: ${answer}. A new domain can take a while to answer.`,
-    `and npm run build && ${deployLine(root)} && curl ${STATUS_ONLY} ${address}`,
+    `and npm run build && ${BUILD_CHECK_LINE} && ${deployLine(root)} && curl ${STATUS_ONLY} ${address}`,
   ];
 }
 

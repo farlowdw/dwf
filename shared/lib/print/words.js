@@ -1,32 +1,47 @@
 /**
- * words.js: the list of every word key of the print feature, and the function that turns a key
- * into a site's text. Shared code holds no reader-facing text: a site keeps its words in a file
- * of its own (src/print/words.js), its config hands that object to the print plugin, and the
- * plugin checks it against KEYS at build time (it loads this file in plain Node, so nothing
- * here may need a browser). Pure; __tests__/words.test.mjs covers it.
+ * words.js: the list of every word key of the print feature, the function that lays a site's own
+ * texts over the defaults, and the function that turns a key into its text. The default texts are
+ * in defaultWords.js, the same on every site. A site's config hands the print plugin the texts
+ * that site wants different (its src/print/words.js), and the plugin merges the two at build time
+ * and stops on a text it cannot use (it loads this file in plain Node, so nothing here may need a
+ * browser). Pure; __tests__/words.test.mjs covers it.
  *
  * A KEY
- *   purpose    where the text shows, for whoever writes a site's words file
+ *   purpose    where the text shows, for whoever writes its text
  *   params     the named slots the text may use, written {name} in the text
- *   plural     false, or the name of the slot that counts: the site's value is then
+ *   plural     false, or the name of the slot that counts: the text is then
  *              { one: '…', other: '…' } (and any other form its language has: few, many …)
  *   onPaper    true when the text is printed on a sheet, false when it only shows on screen
- *   required   false when the text belongs to a feature a site may leave switched off
+ *   required   false when the text belongs to a feature a site may leave switched off; it has a
+ *              default all the same, as every key has
  *
  * A TEXT IS A WHOLE SENTENCE
  *   Code never glues pieces of a sentence together: a key holds the whole line, and what code
  *   knows goes in through slots. A slot may stand for markup (an address, a list of names): use
  *   t.parts(), which gives the text as pieces with the slot values left as they were given, and
- *   build nodes from the pieces. A site's words are text, never HTML.
+ *   build nodes from the pieces. A text is plain text, never HTML.
  *
  * HOW TO CHANGE IT
- *   A new text is one entry in KEYS (ui() for the screen, paper() for a sheet), the same key in
- *   every site's words file, and a call of ctx.t('key', { slots }). To change what a missing
- *   key prints: MISSING_OPEN and MISSING_CLOSE. Signs and numbers (a slash between two numbers,
- *   the section sign, bullets between facts) are not words and have no key.
+ *   A text: defaultWords.js for every site, a site's own src/print/words.js for that site alone.
+ *   A new text is one entry in KEYS (ui() for the screen, paper() for a sheet), its text in
+ *   defaultWords.js, and a call of ctx.t('key', { slots }); no site needs an edit. A key that is
+ *   taken out or renamed stops the build of a site with a text of its own under it, and the
+ *   message names the key. What a text may be: wrongWith(). To change what a missing key prints:
+ *   MISSING_OPEN and MISSING_CLOSE. Signs and numbers (a slash between two numbers, the section
+ *   sign, bullets between facts) are not words and have no key.
  */
 
-/** What stands around the key where a site's file has no text for it. */
+/** The files a problem names (mergeWords), from a site's root: the site's own texts, and the defaults. */
+const SITE_FILE = 'src/print/words.js';
+const DEFAULTS_FILE = 'shared/lib/print/defaultWords.js';
+
+/** The plural forms a language may have (CLDR). A text that counts always has `one` and `other`. */
+const PLURAL_FORMS = ['zero', 'one', 'two', 'few', 'many', 'other'];
+
+/** One letter in this many may differ, for a key to be named as the one a wrong key was meant to be. */
+const ONE_LETTER_IN = 3;
+
+/** What stands around the key where the texts have none for it. */
 const MISSING_OPEN = '⟦';
 const MISSING_CLOSE = '⟧';
 
@@ -43,7 +58,7 @@ function paper(purpose, params = [], more = {}) {
 	return ui(purpose, params, { onPaper: true, ...more });
 }
 
-/** Every word key. The order is the order a words file is easiest to read in. */
+/** Every word key. The order is the order the texts are easiest to read in, in defaultWords.js too. */
 export const KEYS = Object.freeze({
 	// The icon on the page, and the frame of the options step.
 	button: ui('The print icon: its spoken name and its tooltip.'),
@@ -300,8 +315,8 @@ function pieces(text) {
 }
 
 /**
- * Makes `t(key, params)` for one site's words. A key the site's file lacks comes back as the key
- * between marks (so it is seen on the sheet, not silently empty) and is reported to `onMissing`.
+ * Makes `t(key, params)` for one site's texts, as the plugin merged them. A key they lack comes back as the
+ * key between marks (so it is seen on the sheet, not silently empty) and is reported to `onMissing`.
  * `t.parts(key, params)` gives the same text as a list: plain pieces as strings, each slot's
  * value as it was given (a node, say), so markup is built from nodes and never from the words.
  */
@@ -309,7 +324,7 @@ export function makeT(words, { lang, onMissing } = {}) {
 	const table = isRecord(words) ? words : {};
 	const rules = pluralRules(lang);
 
-	/** The site's text for a key and a count, or null when it has none. */
+	/** The text for a key and a count, or null when there is none. */
 	function textOf(key, params) {
 		const value = holds(table, key) ? table[key] : undefined;
 		if (typeof value === 'string') return value;
@@ -339,31 +354,102 @@ export function makeT(words, { lang, onMissing } = {}) {
 	return t;
 }
 
-/** The slots a site's text uses for one key, over every plural form. */
-function slotsOf(value) {
-	const texts = typeof value === 'string' ? [value] : Object.values(value).filter((text) => typeof text === 'string');
-	return texts.flatMap((text) => pieces(text).filter((piece) => typeof piece !== 'string').map((piece) => piece.slot));
+/** True for a text with something in it. */
+function hasText(value) {
+	return typeof value === 'string' && value.trim() !== '';
 }
 
-/** True when a site's value has the shape its key asks for. */
-function wellShaped(entry, value) {
-	if (!entry.plural) return typeof value === 'string';
-	return isRecord(value) && typeof value.one === 'string' && typeof value.other === 'string';
+/** Slots as a text writes them: {n}, {total}. */
+function asSlots(names) {
+	return names.map((name) => `{${name}}`).join(', ');
+}
+
+/** The slots a text uses that its key does not have, over every plural form, each once. */
+function strangeSlots(spec, texts) {
+	const used = texts.flatMap(pieces).filter((piece) => typeof piece !== 'string').map((piece) => piece.slot);
+	return [...new Set(used)].filter((slot) => !spec.params.includes(slot));
 }
 
 /**
- * A site's words against KEYS: { missing, unknown, misshapen, strangeSlots }, each a list of
- * keys. `missing` holds required keys only; a text may leave a slot out, but may not use one
- * its key does not have.
+ * A value as a message shows it: its JSON, or its kind where JSON cannot write it (a function, a BigInt,
+ * an object that holds itself).
  */
-export function checkWords(words) {
-	const table = isRecord(words) ? words : {};
-	const present = (key) => holds(table, key) && table[key] !== undefined && table[key] !== null;
-	const known = Object.keys(KEYS).filter(present);
-	return {
-		missing: Object.keys(KEYS).filter((key) => KEYS[key].required && !present(key)),
-		unknown: Object.keys(table).filter((key) => !holds(KEYS, key)),
-		misshapen: known.filter((key) => !wellShaped(KEYS[key], table[key])),
-		strangeSlots: known.filter((key) => wellShaped(KEYS[key], table[key]) && slotsOf(table[key]).some((slot) => !KEYS[key].params.includes(slot))),
-	};
+function shown(value) {
+	try {
+		return JSON.stringify(value) ?? typeof value;
+	} catch {
+		return typeof value;
+	}
+}
+
+/** What is wrong with a value for a key, as the end of a sentence that begins with the key, or null. */
+function wrongWith(spec, value) {
+	if (spec.plural) {
+		if (!isRecord(value) || !hasText(value.one) || !hasText(value.other)) {
+			return `wants { one: '…', other: '…' }, each with a text; got ${shown(value)}`;
+		}
+		const forms = Object.keys(value);
+		const noForm = forms.filter((form) => !PLURAL_FORMS.includes(form));
+		if (noForm.length > 0) return `has the form ${noForm.join(', ')}, which no language has (the forms are ${PLURAL_FORMS.join(', ')})`;
+		const blank = forms.filter((form) => !hasText(value[form]));
+		if (blank.length > 0) return `has no text for its form ${blank.join(', ')}`;
+	} else if (!hasText(value)) {
+		return `wants a text; got ${shown(value)}`;
+	}
+	const strange = strangeSlots(spec, spec.plural ? Object.values(value) : [value]);
+	if (strange.length === 0) return null;
+	return `uses ${asSlots(strange)}, which it does not have (${spec.params.length > 0 ? `its slots are ${asSlots(spec.params)}` : 'it has no slots'})`;
+}
+
+/** How many letters to change, add or take out to turn one key into another, capitals aside. */
+function lettersApart(from, to) {
+	const [a, b] = [from.toLowerCase(), to.toLowerCase()];
+	let row = Array.from({ length: b.length + 1 }, (_, at) => at);
+	for (let i = 1; i <= a.length; i += 1) {
+		const next = [i];
+		for (let j = 1; j <= b.length; j += 1) {
+			next.push(Math.min(row[j] + 1, next[j - 1] + 1, row[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1)));
+		}
+		row = next;
+	}
+	return row[b.length];
+}
+
+/** The key a wrong one was most likely meant to be, or null when none is near (ONE_LETTER_IN). */
+function nearestKey(wrong, keys) {
+	let nearest = null;
+	let least = Math.ceil(wrong.length / ONE_LETTER_IN) + 1;
+	for (const key of Object.keys(keys)) {
+		const apart = lettersApart(wrong, key);
+		if (apart < least) [nearest, least] = [key, apart];
+	}
+	return nearest;
+}
+
+/**
+ * A site's own texts laid over the defaults: { words, problems }. `words` has every key of `keys`, in
+ * their order: the site's value where it gave one (a key that is there and not `undefined`), else the
+ * default. A value replaces its default whole, so a text that counts is given in every form it needs.
+ * `problems` has a line for each value that cannot be used and for each key of the site's that `keys` does
+ * not hold; a line begins with the file to change. A text may leave a slot out, but may not use one its
+ * key does not have. Neither object is changed.
+ */
+export function mergeWords(defaults, own = {}, keys = KEYS) {
+	const words = {};
+	const problems = [];
+	const given = isRecord(own) ? own : {};
+	if (given !== own) problems.push(`${SITE_FILE}: wants an object of texts by key; got ${shown(own)}.`);
+	for (const [key, spec] of Object.entries(keys)) {
+		const isOwn = holds(given, key) && given[key] !== undefined;
+		words[key] = isOwn ? given[key] : defaults[key];
+		const wrong = wrongWith(spec, words[key]);
+		const file = isOwn ? SITE_FILE : `${DEFAULTS_FILE} (a default, the same on every site)`;
+		if (wrong !== null) problems.push(`${file}: ${key} ${wrong}. ${spec.purpose}`);
+	}
+	for (const key of Object.keys(given).filter((name) => !holds(keys, name))) {
+		const near = nearestKey(key, keys);
+		const hint = near === null ? `${DEFAULTS_FILE} lists them all.` : `the nearest is ${near}. ${keys[near].purpose}`;
+		problems.push(`${SITE_FILE}: ${key} is no key; ${hint}`);
+	}
+	return { words, problems };
 }

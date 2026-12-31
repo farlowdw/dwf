@@ -10,14 +10,17 @@
    .shown (display: grid) one step before .open (1fr), so the browser sees the 0fr state first
    and slides the row instead of jumping, and takes .shown away again once the closing
    transition has ended. The box's own margins sit INSIDE .clip, so the text below moves with
-   the box and nothing jumps. With "reduce motion" on, there is no motion. On paper every
-   dropdown is open (the print rule at the end).
+   the box and nothing jumps. With "reduce motion" on, there is no motion.
    THE CLOSE EASES IN (slow start, fast finish), on purpose: a box in a paragraph pushes the
    words after it onto a line of their own, and they can only come back up beside the title
    the instant the box is gone — a jump no CSS can animate (Interview Cake has the same one).
    Finishing fast puts that jump inside the fastest part of the motion, where it reads as the
    end of one movement; an ease-out close lingered a few pixels high for ~100 ms and the jump
    then showed as a second, separate move.
+
+   ON PAPER  The print edition leaves a closed dropdown closed, or opens them all, as the
+   reader chose (shared/css/print/_dropdowns-tabs.scss). A print without the edition opens
+   every one (the print rule at the end).
 
    ANOTHER SITE  Every colour is a custom property with two values: the shared token first
    (--color-gray-*, shared/css/custom.scss), Infima's as the fallback, which any Docusaurus
@@ -244,7 +247,8 @@
   }
 }
 
-/* on paper every dropdown is open: nothing a note says is left off the page */
+/* A print without the print edition opens every dropdown: nothing a note says is left off the
+   page. With the edition on, its own rules decide (shared/css/print/_dropdowns-tabs.scss). */
 @media print {
   .panel {
     display: grid;

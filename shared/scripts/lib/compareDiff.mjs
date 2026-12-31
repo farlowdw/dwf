@@ -14,6 +14,9 @@
  * "pixels differ, open the two shots": the change is one the listed properties do not hold, such as new
  * words that leave every box the same size, and it is a list to read, never "0 changed".
  *
+ * A page with more than MAX_ELEMENTS elements is read that far and no further. What lies past it may have
+ * changed unseen, so such a view is never "same", however alike the part read was: it is on the list too.
+ *
  * HOW TO CHANGE IT
  *   What counts as a change: compareSettings.mjs > COMPUTED_PROPERTIES and SUB_PIXEL_PROPERTIES.
  *   What a selector looks like: selectorOf. A new kind of view: VIEW, then `verdictOf`.
@@ -32,6 +35,7 @@ export const VIEW = Object.freeze({
   CHANGED: 'changed',
   STRUCTURE: 'structure changed, read by eye',
   PIXELS: 'pixels differ, open the two shots',
+  CUT: 'the same as far as it was read',
   FAILED: 'failed',
 });
 
@@ -136,12 +140,18 @@ function pixelsDiffer(pixels) {
   return Boolean(pixels?.compared) && pixels.differing !== 0;
 }
 
+/** The sides of a view whose page was not read to its end, each as { read, of }, in elements. */
+export function cutSides({ elementsBefore, elementsAfter, readBefore, readAfter }) {
+  return [{ read: readBefore, of: elementsBefore }, { read: readAfter, of: elementsAfter }].filter(({ read, of }) => read < of);
+}
+
 /** The kind of a view both sides could read. */
-function kindOf({ structure, changedElements, onlyBefore, onlyAfter, pixels }) {
+function kindOf({ structure, changedElements, onlyBefore, onlyAfter, pixels, cut }) {
   if (structure) return VIEW.STRUCTURE;
   const quiet = changedElements === 0 && onlyBefore.length === 0 && onlyAfter.length === 0;
   if (!quiet) return VIEW.CHANGED;
-  return pixelsDiffer(pixels) ? VIEW.PIXELS : VIEW.SAME;
+  if (pixelsDiffer(pixels)) return VIEW.PIXELS;
+  return cut ? VIEW.CUT : VIEW.SAME;
 }
 
 /** A shot that could not be compared, as a note. */
@@ -151,12 +161,14 @@ function pixelNotes(pixels) {
 
 /**
  * The two loads of a page in a theme and a window, as one result. Only numbers and text: it goes in the
- * report. `pixels` is what comparePixels said about the two shots, and `shots` their two files.
+ * report. `pixels` is what comparePixels said about the two shots, and `shots` their two files. `elementsBefore`
+ * and `elementsAfter` are all the elements of the page, `readBefore` and `readAfter` how many of them were read.
  */
 export function diffView({ pagePath, theme, viewport = null, before, after, origins, pixels = null, shots = null }) {
   const base = {
     pagePath, theme, viewport, elementsBefore: before.total, elementsAfter: after.total,
-    changedElements: 0, groups: [], firstDifference: null, onlyBefore: [], onlyAfter: [], pixels, shots,
+    readBefore: before.rows.length, readAfter: after.rows.length, changedElements: 0, groups: [],
+    firstDifference: null, onlyBefore: [], onlyAfter: [], pixels, shots,
     failures: failuresOf(before, after), notes: [...notesOf(before, after), ...pixelNotes(pixels)],
   };
   if (base.failures.length > 0) return { ...base, kind: VIEW.FAILED };
@@ -166,7 +178,7 @@ export function diffView({ pagePath, theme, viewport = null, before, after, orig
   const onlyBefore = before.console.filter((message) => !after.console.includes(message));
   const onlyAfter = after.console.filter((message) => !before.console.includes(message));
   const parts = { structure, firstDifference, ...paired, onlyBefore, onlyAfter };
-  return { ...base, ...parts, kind: kindOf({ ...parts, pixels }) };
+  return { ...base, ...parts, kind: kindOf({ ...parts, pixels, cut: cutSides(base).length > 0 }) };
 }
 
 /** "/docs/intro/ dark", and "/docs/intro/ dark phone" for any window but the first. */
@@ -190,7 +202,7 @@ export function mergeGroups(views) {
   return [...merged.values()].sort((a, b) => b.views.length - a.views.length || b.elements - a.elements);
 }
 
-/** One word for the run. A view that did not load is red, whatever the others say. */
+/** One word for the run. A view that did not load is red, whatever the others say, and one cut short is never "0 changed". */
 export function verdictOf(views) {
   if (views.some((view) => view.kind === VIEW.FAILED)) return VERDICT.RED;
   return views.every((view) => view.kind === VIEW.SAME) ? VERDICT.NONE : VERDICT.READ;

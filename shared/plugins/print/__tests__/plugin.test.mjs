@@ -5,7 +5,8 @@
  *   - the options: handed over as printPlugin()'s function, defaults filled, an unknown or ill-shaped one
  *     refused by name;
  *   - its place: the last entry of plugins, nothing in themes, resolved from the config's folder;
- *   - the words: every key the engine's list marks required, and every key the shell itself uses;
+ *   - the texts: the shared defaults where the site gives none, its own where it does, one message for every
+ *     text that cannot be used, and every key the shell itself uses in the engine's list;
  *   - the lists: an entry that names no page of its kind, a React page in allowedPrintPagePaths, a list of
  *     the wrong type, an excludeDocsPlugins id no docs instance has; onBadEntry: 'warn' warns instead;
  *   - what the browser gets: the global data every page carries, and the engine's data file, with no path
@@ -31,6 +32,7 @@ const require = createRequire(import.meta.url);
 const plugin = require('../index.js');
 const rules = await import('../../../components/PrintEdition/rules.js');
 const { KEYS } = await import('../../../lib/print/words.js');
+const { DEFAULT_WORDS } = await import('../../../lib/print/defaultWords.js');
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const SHARED = path.resolve(HERE, '..', '..', '..');
@@ -97,6 +99,7 @@ test('the options come from printPlugin()\'s function, with every default filled
 
 test('an unknown option, a value of the wrong kind and a second instance are refused by name', () => {
 	assert.throws(() => plugin.readOptions(entryOf({ word: {} })), /unknown option word/);
+	assert.throws(() => plugin.readOptions(entryOf({ words: 'Print' })), /option words must be an object, the site's own texts by key \(src\/print\/words\.js\); got "Print"/);
 	assert.throws(() => plugin.readOptions(entryOf({ diagnostics: 'all' })), /option diagnostics must be 'owner', 'everyone' or false/);
 	assert.throws(() => plugin.readOptions(entryOf({ excludeDocsPlugins: 'second' })), /option excludeDocsPlugins must be a list/);
 	assert.throws(() => plugin.readOptions(entryOf({ forms: { video: 'off' } })), /option forms must be/);
@@ -130,19 +133,45 @@ test('its place is found by where an entry resolves, not by its text', (t) => {
 	assert.equal(plugin.orderProblem({ plugins: [['./plugins/print/', {}]] }, configPath, own), null);
 });
 
-test('the constructor stops on its place, then on a missing word', async () => {
-	await assert.rejects(plugin(contextOf({ plugins: [[OWN_ENTRY, {}], 'after'] }), entryOf({ words: WORDS })), /last entry of plugins/);
-	const required = Object.entries(KEYS).filter(([, spec]) => spec.required).map(([key]) => key);
-	assert.ok(required.length > 0, 'the engine\'s list marks some words required');
-	const { [required[0]]: dropped, ...fewer } = WORDS;
-	await assert.rejects(plugin(contextOf(), entryOf({ words: fewer })), new RegExp(`lacks 1 required word\\(s\\)[\\s\\S]*\\n  ${required[0]} \\(`));
+test('the constructor stops on its place, then on the texts: one message names each that cannot be used, and the file to change', async () => {
+	const words = { sheetCount: 'Sheets: {n}', studioPrnt: 'Print', button: 'Print this page' };
+	await assert.rejects(plugin(contextOf({ plugins: [[OWN_ENTRY, {}], 'after'] }), entryOf({ words })), /last entry of plugins/);
+	await assert.rejects(plugin(contextOf(), entryOf({ words })), { message: [
+		'print plugin: 2 texts of the print edition cannot be used. Each line names the file to change:',
+		'  src/print/words.js: sheetCount wants { one: \'…\', other: \'…\' }, each with a text; got "Sheets: {n}". The count of sheets where it is exact.',
+		'  src/print/words.js: studioPrnt is no key; the nearest is studioPrint. The button that opens the browser\'s print dialog.',
+	].join('\n') });
+	await assert.rejects(plugin(contextOf(), entryOf({ words: { button: ' ' } })), /^Error: print plugin: 1 text of the print edition cannot be used\. Each line names the file to change:\n  src\/print\/words\.js: button wants a text; got " "\./);
+	await assert.rejects(plugin(contextOf(), entryOf({ words: { button: 10n } })), /^Error: print plugin: 1 text [^\n]*\n  src\/print\/words\.js: button wants a text; got bigint\./, 'a value JSON cannot write too');
 });
 
-test('a word must be text, or { one, other } for a key with plural forms', () => {
-	const keys = { a: { required: true, plural: false, purpose: 'p' }, b: { required: true, plural: true, purpose: 'q' }, c: { required: false, plural: false, purpose: 'r' } };
-	assert.deepEqual(plugin.missingWords({ a: 'x', b: { one: 'y', other: 'z' } }, keys), []);
-	assert.deepEqual(plugin.missingWords({ a: ' ', b: { one: 'y' } }, keys), ['a (text: p)', 'b ({ one, other }: q)']);
-	assert.deepEqual(plugin.missingWords({ a: { one: 'x', other: 'y' }, b: 'z' }, keys), ['a (text: p)', 'b ({ one, other }: q)']);
+test('without words of the site\'s own the browser gets the defaults: no option, nothing given, an empty object', async () => {
+	const files = [];
+	for (const options of [undefined, {}, { words: undefined }, { words: {} }]) {
+		const given = await load(await plugin(contextOf(), entryOf(options)));
+		assert.equal(given.globalData.label, DEFAULT_WORDS[plugin.BUTTON_WORD]);
+		assert.deepEqual(JSON.parse(given.files[plugin.DATA_FILE]).words, { ...DEFAULT_WORDS });
+		files.push(given.files[plugin.DATA_FILE]);
+	}
+	assert.equal(new Set(files).size, 1, 'the same file each time');
+});
+
+test('a text of the site\'s own replaces that default alone, in the engine\'s file and, for the icon, on every page', async () => {
+	const button = 'Print this page';
+	const own = await load(await plugin(contextOf(), entryOf({ words: { button } })));
+	assert.equal(own.globalData.label, button);
+	assert.equal(JSON.stringify(JSON.parse(own.files[plugin.DATA_FILE]).words), JSON.stringify({ ...DEFAULT_WORDS, button }), 'the other texts as they were, in the keys\' order');
+	const counted = await load(await plugin(contextOf(), entryOf({ words: { sheetCount: { one: 'One', other: '{n}' } } })));
+	assert.equal(counted.globalData.label, DEFAULT_WORDS.button);
+	assert.deepEqual(JSON.parse(counted.files[plugin.DATA_FILE]).words.sheetCount, { one: 'One', other: '{n}' });
+});
+
+test('a site that gives every text gets its own table to the letter, and the defaults given whole change nothing', async () => {
+	const { files } = await load(await plugin(contextOf(), entryOf({ words: WORDS })));
+	assert.ok(files[plugin.DATA_FILE].startsWith(`{"words":${JSON.stringify(WORDS)},`));
+	const whole = await load(await plugin(contextOf(), entryOf({ words: { ...DEFAULT_WORDS } })));
+	const none = await load(await plugin(contextOf(), entryOf({})));
+	assert.deepEqual(whole, none);
 });
 
 test('every word key the shell uses is in the engine\'s list, and required', () => {

@@ -4,9 +4,9 @@
  *   - a page the build holds and the site does not print (a doc in a print list, a generated category index, a
  *     Markdown page no list allows, a tag page named on the command line) is marked printable: false, decided
  *     as shared:print-pdfs decides it; a page the build does not hold, and every page without rules or without
- *     a build, is left to the edition;
+ *     a build, is left to the edition; and the pages that are left, for a caller that prints none (printedPages);
  *   - each print of such a page is a not-printable line, listed as such in the summary, and fails nothing;
- *   - a site whose config cannot be read says why and leaves every page to the edition.
+ *   - a site whose config cannot be read says why, in its caller's words, and leaves every page to the edition.
  * The browser half (such a page is never loaded, so it costs no wait) is proved on a real build.
  *
  * HOW TO CHANGE IT
@@ -24,7 +24,7 @@ import { summarize } from '../lib/print/proofJudge.mjs';
 import { onlyTest } from '../lib/print/proofOptions.mjs';
 import { notPrintableLine, printsOf, progressLine } from '../lib/print/proofRun.mjs';
 import { CHECKS } from '../lib/print/proofSettings.mjs';
-import { decidePages, siteRules } from '../lib/print/proofSite.mjs';
+import { decidePages, printedPages, siteRules } from '../lib/print/proofSite.mjs';
 import { pagesOf } from '../print-proof.mjs';
 
 /** A folder for one test, removed when it ends. */
@@ -65,6 +65,8 @@ test('a page the build holds and the site does not print is marked, as shared:pr
     { page: '/docs/off/', kind: null, printable: false }, { page: '/docs/a', kind: null },
     { page: '/tags', kind: null, printable: false }, { page: '/elsewhere', kind: null },
   ]);
+  assert.deepEqual(printedPages(folder, rules), ['/blog/p', '/docs/a'], 'the pages a proof of this build prints');
+  assert.deepEqual(printedPages(folder, null), pages.map(({ page }) => page), 'without rules, every page the build marks');
   assert.equal(decidePages(folder, pages, readSettings({ printEnabled: false })).every((page) => page.printable === false), true);
   assert.equal(decidePages(folder, pages, null), pages, 'without rules every page is the edition\'s to decide');
   assert.equal(decidePages(folderFor(t), named, rules), named, 'no build in the folder (a run against --url): nothing to decide by');
@@ -89,4 +91,6 @@ test('a site whose config cannot be read says why, and leaves every page to the 
   assert.equal(said.length, 1);
   assert.match(said[0], /^print-proof: The site's @docusaurus\/core could not be loaded .* So every page is loaded for the edition to decide\.$/);
   assert.equal(said[0].includes('Nothing was printed'), false);
+  assert.equal(await siteRules(folderFor(t), (text) => said.push(text), { script: 'shared:compare', instead: 'all of it is compared' }), null);
+  assert.match(said[1], /^shared:compare: The site's @docusaurus\/core could not be loaded .* So all of it is compared\.$/);
 });

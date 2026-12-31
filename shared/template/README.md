@@ -26,16 +26,17 @@ npm run build            # the same build a deploy publishes
 | `blog/` | The blog posts |
 | `src/pages/` | The home page and any other page |
 | `src/css/site.scss` | This site's own styles, which load after the shared ones |
+| `src/print/words.js` | The texts of the print edition that this site wants different from the shared ones, if any |
 | `src/components/` | One-line stubs that point at `shared/`, and BibRef, whose stub hands in `BibRef/bibliography.js`, this site's sources |
 | `static/` | Files served as they are from the site's root |
-| `shared/` | The folder this site shares with others. Roll a change out with `npm run shared:push` |
+| `shared/` | The folder this site shares with others. Roll a change out with `npm run shared:push -- -m "Subject"` |
 | `SITE-RULES.md` | The rules of this repository |
 
 ## Publish it
 
 `netlify.toml` holds the build. Deploys go out from this machine in two steps, with the `netlify` command on
-your PATH, after `nvm use`: `netlify build` makes the build, and `netlify deploy --prod --no-build` publishes
-that same build.
+your PATH, after `nvm use`: `netlify build` makes the build and checks its maths and citations, and
+`netlify deploy --prod --no-build` publishes that same build.
 
 ```sh
 nvm use && netlify build && netlify deploy --prod --no-build

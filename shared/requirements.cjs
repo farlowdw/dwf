@@ -327,9 +327,9 @@ const ENTRIES = Object.freeze([
   {
     // The print edition: a plugin whose theme wraps MDXContent to draw the print icon on printable pages,
     // and the engine it loads there (shared/lib/print). The helper takes the site's options, so the config
-    // holds the call with its words; the plugin itself stops the build when an entry follows it. Its theme
-    // also wraps Mermaid (the follower imports @docusaurus/theme-mermaid's own component). pdfjs-dist is
-    // not asked of a site: the plugin offers pdf.js to the engine only where the site has it.
+    // holds the call with the site's own texts; the plugin itself stops the build when an entry follows it.
+    // Its theme also wraps Mermaid (the follower imports @docusaurus/theme-mermaid's own component). pdfjs-dist
+    // is not asked of a site: the plugin offers pdf.js to the engine only where the site has it.
     name: 'print',
     kind: KIND.plugin,
     configText: 'printPlugin(',
@@ -359,13 +359,15 @@ const ENTRIES = Object.freeze([
     suites: [],
   },
   {
-    // The ready-made PDFs: serves a build and drives Chrome as shared:print-proof does, loads the site's
-    // config with the site's own @docusaurus/core, and reads every PDF back with the site's pdfjs-dist
-    // before it keeps it (the word check reads its text), so pdfjs-dist is asked of a site here.
+    // The ready-made PDFs: serves a build and drives Chrome as shared:print-proof does, and loads the site's
+    // config with the site's own @docusaurus/core. It reads every PDF back with pdfjs-dist before it keeps it
+    // (the word check reads its text), and refuses without that package, naming the option that finds it in
+    // another folder. Every site holds this line, and only one that turns the print plugin's `pdfs` option on
+    // needs the package, so pdfjs-dist is not asked of a site here.
     name: 'shared:print-pdfs',
     kind: KIND.script,
     script: 'shared:print-pdfs',
-    packages: ['serve-handler', '@docusaurus/core', 'pdfjs-dist'],
+    packages: ['serve-handler', '@docusaurus/core'],
     cachePackages: ['puppeteer-core'],
     suites: [],
   },

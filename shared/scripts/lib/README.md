@@ -19,7 +19,7 @@ the site's config through the site's own `@docusaurus/core`.
 | `npmArgs.mjs` | Stops when npm kept an option typed without `--` |
 | `git.mjs` | The one way to start git: real exit codes, no shell, `git-subtree`'s counter filtered out. A call with `group: true` and a `timeout` (the fetch, the push) stops git and its ssh at the limit |
 | `gitTimed.mjs` | Runs one networked git command under a limit, and at the limit stops what git started too, ssh included |
-| `checkout.mjs` | Plain facts: the root, the branch, main checkout or worktree, changed files, tracked and ignored files, whether a remote holds a commit. Also a file's text and a folder's real path, which other files read through it |
+| `checkout.mjs` | Plain facts: the root, the branch, main checkout or worktree, changed files, tracked and ignored files, whether a remote holds a commit. Also a file's text, a folder's real path, and whether two paths are one folder, which other files read through it |
 | `state.mjs` | The state reader: the six states, the commits going out and coming in, the commits a split would carry, `commitsToPublish` |
 | `siblings.mjs` | The one sibling finder. The hub holds no list of sites: they are found from `.git/config` files |
 | `listeners.mjs` | The preflight: refuse while a server runs from this checkout, and name an app's own process there without refusing. It reads and never stops anything |
@@ -47,7 +47,7 @@ the site's config through the site's own `@docusaurus/core`.
 | `testGate.mjs` | Runs `test:shared` for a push. Anything but green stops it |
 | `ask.mjs` | One yes-or-no question on the terminal |
 | `phrases.mjs` | Small pieces of wording for messages. A count printed with its noun goes through `counted`, a long list through `capped`, a line to paste beside a sibling through `inSite` |
-| `compareSettings.mjs` | Every number, list and path of `shared:compare`: the two windows, the 37 properties, what is left out, the timeouts, the cache, the lock, the browser |
+| `compareSettings.mjs` | Every number, list and path of `shared:compare`: the two windows, the 37 properties, what is left out, the timeouts, the cache, the lock, the browser, the switches that `--offline` starts it with |
 | `compareLock.mjs` | The sweep lock: one run at a time on a machine, in a format another tool can share |
 | `compareServers.mjs` | Serves a build with the site's own `serve-handler` on a free port, inside this process, never on a port Chrome refuses, and refuses a range that leaves fewer ports than the run serves at once |
 | `compareBrowser.mjs` | `puppeteer-core` from the cache, the browser's path, one Chrome started and stopped |
@@ -58,14 +58,16 @@ the site's config through the site's own `@docusaurus/core`.
 | `print/proofSettings.mjs` | Every number of `shared:print-proof`: the papers, the margins, the reader's colour mode, the time limits, the disk floor, the checks and the scans' thresholds |
 | `print/proofOptions.mjs` | Its options, read and checked into one plan before anything starts |
 | `print/proofPages.mjs` | Which pages of a build it prints, from the class on each page's `<html>` |
+| `print/proofSite.mjs` | Which of those pages the site itself prints, by its config and its print lists, decided as `shared:print-pdfs` decides it. `shared:compare -- --pages printable` reads the same pages |
 | `print/proofServe.mjs` | Where the pages load from: the build served in this process, a server already running, or an inject harness started as a child |
-| `print/proofBrowser.mjs` | One print in a fresh browser context: the load, the settle, the handle's steps, the PDF, the measures in print media, the states the restore compares. And the two prints of the dialog check: with no dialog open, and from the options step opened by a click on the print icon |
+| `print/proofBrowser.mjs` | One print in a fresh browser context: the load, the settle, the handle's steps, the boxes a sheet cuts, the PDF, the measures in print media, the states the restore compares. And the two prints of the dialog check: with no dialog open, and from the options step opened by a click on the print icon. And the switches Chrome starts with, and the display scale it then lays a blank page out at |
 | `print/proofPdf.mjs` | A PDF read in Node with the site's `pdfjs-dist`, never drawn: text with positions, painted boxes, named destinations, the outline. Without it, the page tree's sheet count |
 | `print/proofScan.mjs` | The sheet scans, from positions: blank sheets, early breaks, ink in the margins, a thin last sheet, stranded headings |
 | `print/proofStructure.mjs` | What a PDF holds beside its ink, counted with the site's `pdfjs-dist`: its sheets, its bookmarks and its heading tags |
-| `print/proofJudge.mjs` | What a run concludes, with no browser and no PDF: the count in both of its shapes, the contents numbers, the text on paper, the restore, the PDF from the open options step against the one with no dialog, the summary against the thresholds |
+| `print/proofJudge.mjs` | What a run concludes, with no browser and no PDF: the count in both of its shapes, the contents numbers, the text on paper, the restore, the PDF from the open options step against the one with no dialog, the display scale read against the one asked for, the summary against the thresholds |
 | `print/proofSafety.mjs` | The time limits, the stall watch, the disk floor, and the stops every way out runs |
 | `print/proofRun.mjs` | The order of the prints, `--jobs` pages at a time, the line each print makes, and which prints get the dialog check |
+| `print/proofAgainst.mjs` | What `--against` finds: a run's prints held against an earlier run's saved lines, fact by fact, the prints only one of them has, and the sums of their times |
 | `print/pdfsOptions.mjs` | The options of `shared:print-pdfs`, read and checked into one plan before anything starts |
 | `print/pdfsSite.mjs` | What it takes from a site: the config, the print plugin's options, the `pdfs` option's settings, each built page's facts, and the pages `rules.js` calls printable |
 | `print/pdfsBrowser.mjs` | One page's PDF in a fresh browser context, with the proof's own steps: links to this machine pointed at the site first, no header or footer of Chrome's |
@@ -139,7 +141,7 @@ a second run does what is left: that is how the stub pass runs again after the M
 
 `compare.mjs` takes the lock, serves both sides, starts one Chrome, then loads each page in each theme on
 both sides and writes `report.json` after every view, with `state` running, so a detached run can be
-followed by reading that file. It ends with `state` done or stopped. Four rules matter, each with a test
+followed by reading that file. It ends with `state` done or stopped. Five rules matter, each with a test
 in `__tests__/compareDiff.test.mjs`:
 
 - A load that failed is red. A dead server, an answer of 400 or more, a page in the wrong theme, a crash
@@ -147,6 +149,8 @@ in `__tests__/compareDiff.test.mjs`:
 - Elements pair by position only while both pages hold the same tags in the same order. Otherwise the view
   says `structure changed, read by eye` and lists nothing.
 - A width that moved by less than a pixel is rounding. `SUB_PIXEL_PROPERTIES` lists what this applies to.
+- A page with more elements than `MAX_ELEMENTS` is read that far. What lies past it may have changed unseen, so
+  such a view is a list to read, with how far it was read, however alike the part read was.
 - The result is a verdict and groups, never a score. A group is a selector, a property and a pair of
   values, once per run, with the views it showed up on.
 
@@ -155,6 +159,13 @@ The two sides differ in their port, so `compareDiff.mjs` takes each side's origi
 the page's own scripts run, and `BLOCKED_HOSTS` are never reached. Two copies of one build must read
 `0 changed` on every page of every site. When one does not, the fix is a stabiliser in
 `compareSettings.mjs`, not a tolerance in the diff.
+
+`--offline` starts Chrome with `OFFLINE_ARGS`. The switch that says where each host is found is replaced there,
+never joined by a second one: of two, Chrome goes by the last, so a wrapper script that puts its own in front of the
+command's closes nothing. A proxy set on the machine is left aside too, because one on `127.0.0.1` would be reached and
+would ask every host itself. Tests count what arrives at two hosts that are this machine under other names, and at a
+proxy of their own. The print proof and `shared:print-pdfs` take the same switches, for the host their build is served
+from (`onlyHostSwitches`).
 
 The lock's format is a contract: the process id on the first line, free text after it. The server sits in
 this process and the browser talks over a pipe, so a killed run leaves neither behind, and the next run
@@ -165,9 +176,9 @@ the reason when they are not.
 
 `print-proof.mjs` takes the sweep lock, serves the build or checks the server it is given, starts one Chrome,
 and prints each page in each tone, paper and preset in a fresh browser context, so no print finds another's
-storage. Each print is one JSON line, written as it ends, and the summary is the last line. Six rules matter,
+storage. Each print is one JSON line, written as it ends, and the summary is the last line. Eight rules matter,
 each with tests in `__tests__/print-proof.test.mjs`, `proofJudge.test.mjs`, `proofPdf.test.mjs`,
-`proofScan.test.mjs` and `proofStructure.test.mjs`:
+`proofScan.test.mjs`, `proofStructure.test.mjs`, `proofScale.test.mjs` and `proofAgainst.test.mjs`:
 
 - A print that fails is a line that names the step it failed at, and fails the run. A check that could not be
   judged, for want of `pdfjs-dist` or of a heading's destination, is counted as not judged, never as right.
@@ -187,6 +198,12 @@ each with tests in `__tests__/print-proof.test.mjs`, `proofJudge.test.mjs`, `pro
   changes what a browser writes into a PDF beside the ink: behind a modal dialog a page gets no bookmarks and no
   tags, and looks the same on paper. `window.print` is replaced before any script of the page runs, so no print
   dialog can open. `--no-dialog-print` leaves the check out.
+- The count holds at every display scale, so a run whose `--scale` never reached Chrome would read as a pass. Before
+  its first print a run reads the scale back from a blank page, from the width of a hairline: each tab emulates a
+  ratio of its own, so `devicePixelRatio` cannot say it. A scale that is not the one asked for stops the run.
+- `--against` compares numbers, never judges them: a fix may move prints. A fact not read by both runs is named and
+  left out, a print only one of them has is on the list, one that neither printed is counted apart from those that are
+  the same, and no word of a page is ever shown or written.
 - Every step has a time limit, a run with no step finished for `STALL_MS` stops, and the browser, the server and
   the lock are stopped on every way out, a signal included. Under `MIN_FREE_GIB` free it does not start, and it
   stops between prints.

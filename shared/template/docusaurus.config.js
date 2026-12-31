@@ -5,7 +5,8 @@
  * KaTeX options, <DropDownIC>'s MDX plugins, Prism's languages) come from shared/wiring/index.cjs, and
  * shared/ also holds the stylesheets, fonts and icons (customCss, staticDirectories). This site's own
  * rules go in src/css/site.scss. katexCssPlugin(), shared/plugins/katex-css, serves KaTeX's stylesheet and
- * fonts from the site.
+ * fonts from the site. The print plugin, shared/plugins/print, draws the print icon on the title line of each
+ * page that prints, and customFields says which pages those are.
  *
  * HOW TO CHANGE IT
  *   The title, address and repository: the three constants below. A list from shared/wiring: edit it
@@ -13,6 +14,8 @@
  *   require below, then, in the docs, blog and pages blocks, write
  *   `admonitions: { keywords: [...ADMONITION_KEYWORDS, 'mine'] }` in place of `...admonitionsConfig`.
  *   Its component and colours: shared/README.md > When one site needs something different.
+ *   Which pages print: customFields. A text of the print edition on this site only: src/print/words.js. A new
+ *   plugin goes above the print plugin, which stays last in `plugins`.
  *   Navbar items: themeConfig.navbar.items. The options of Docusaurus itself:
  *   https://docusaurus.io/docs/api/docusaurus-config
  *   Paths here stay relative strings, for Docusaurus to resolve. This config ships in the public main
@@ -23,10 +26,11 @@
 import { themes as prismThemes } from 'prism-react-renderer';
 import remarkMath from 'remark-math';
 import rehypeKatex from 'rehype-katex';
-// The lists every site shares, and the inline dropdown's MDX plugins (<DropDownIC>).
+// The lists every site shares, the inline dropdown's MDX plugins (<DropDownIC>), and the plugin entries of
+// KaTeX's stylesheet and the print edition.
 const {
   ADDITIONAL_LANGUAGES, MAGIC_COMMENTS, admonitionsConfig, katexCssPlugin, katexOptions,
-  preprocessDropDownIc, rehypeDropDownIc, remarkDropDownIc,
+  preprocessDropDownIc, printPlugin, rehypeDropDownIc, remarkDropDownIc,
 } = require('./shared/wiring/index.cjs');
 
 const SITE_TITLE = '__SITE_TITLE__';
@@ -44,6 +48,20 @@ const config = {
 
   // shared/static holds the fonts and icons every site serves; both folders land at the site's root.
   staticDirectories: ['static', 'shared/static'],
+
+  // Which pages have the print icon. printEnabled: false takes it off all of them. Each doc and each blog post
+  // has it, except those the two forbidden lists name. A page of src/pages has it only when it is a Markdown or
+  // MDX file and allowedPrintPagePaths names it. An entry is a page's address, such as '/docs/intro', and an
+  // entry that fits no such page stops the build. The rules in full: shared/components/PrintEdition/rules.js.
+  customFields: {
+    printEnabled: true,
+    forbiddenPrintDocPaths: [
+    ],
+    forbiddenPrintBlogPaths: [
+    ],
+    allowedPrintPagePaths: [
+    ],
+  },
 
   i18n: {
     defaultLocale: 'en',
@@ -103,6 +121,8 @@ const config = {
     'docusaurus-plugin-sass',
     katexCssPlugin(),
     '@docusaurus/theme-mermaid',
+    // Always the last entry: a theme that loads after it could replace its wrapper, so it stops such a build.
+    printPlugin({ words: require('./src/print/words.js') }),
   ],
 
   themeConfig:

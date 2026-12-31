@@ -2,7 +2,7 @@
  * scripts/lib/checkout.mjs: plain facts about the checkout a script runs in: its root, its branch,
  * whether it is the main checkout or a worktree, which tracked files have changed, whether a remote holds
  * a commit, which merge, revert, cherry-pick or rebase is still open, and which worktree holds a branch.
- * Also the two small readers other files share: a folder's real path and a file's text.
+ * Also the small readers other files share: a folder's real path, whether two paths are one folder, a file's text.
  *
  * HOW TO CHANGE IT
  *   Add a function per fact. Nothing here decides what a fact means: the scripts and the status
@@ -22,6 +22,25 @@ export function realPath(folder) {
   } catch {
     return folder;
   }
+}
+
+/** The disk's own number of a folder, or null when nothing is there to read. */
+function folderId(folder) {
+  try {
+    const { dev, ino } = fs.statSync(folder, { bigint: true });
+    return `${dev}:${ino}`;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Whether two paths are one folder, however each is spelled. realPath follows a link and leaves the capitals as they
+ * were typed, and a disk that takes either case, as a Mac's does, finds one folder under both: its number tells.
+ */
+export function isSameFolder(one, other) {
+  const id = folderId(one);
+  return realPath(one) === realPath(other) || (id !== null && id === folderId(other));
 }
 
 /** The file's text, or null when it cannot be read. */

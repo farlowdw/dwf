@@ -10,9 +10,14 @@
  *     npm run shared:compare -- --before ../keep/build
  *     npm run shared:compare -- --before ../keep/build --after build --pages /,/docs/intro/
  *     npm run shared:compare -- --before ../keep/build --after-url http://127.0.0.1:4100
+ *     npm run shared:compare -- --before ../keep/build --pages printable --offline
+ *
+ * --pages printable reads every page a print proof of the builds would print, for a change to the print edition. With
+ * --offline the browser reaches no host but this machine, so a private site's pages ask nothing of anyone.
  *
  * The verdict is "0 changed", a list to read, or red. It exits 0 for "0 changed", 8 for a list to read
- * and 3 for red: a page that did not load, which is never read as no change. Other codes are in
+ * and 3 for red: a page that did not load, which is never read as no change. Nor is a page with more elements
+ * than are read (MAX_ELEMENTS): it is on the list, with how far it was read. Other codes are in
  * lib/exitCodes.mjs. It reads two folders, writes one outside the site, and leaves no process behind.
  *
  * It needs puppeteer-core in a cache folder outside every repo, and prints the line that puts it
@@ -20,15 +25,15 @@
  *
  * HOW TO CHANGE IT
  *   What it reads and every number: lib/compareSettings.mjs. What counts as a change: lib/compareDiff.mjs.
- *   How a page is loaded: lib/comparePage.mjs. The wording: lib/compareReport.mjs.
- *   A new option goes in VALUE_FLAGS and USAGE.
+ *   How a page is loaded: lib/comparePage.mjs. The wording: lib/compareReport.mjs. Which pages are printable:
+ *   lib/print/proofSite.mjs, shared:print-proof's own. A new option goes in VALUE_FLAGS or SWITCHES, and USAGE.
  */
 
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { findRoot } from './lib/checkout.mjs';
+import { findRoot, isSameFolder } from './lib/checkout.mjs';
 import { loadPuppeteer, requireChrome, startBrowser, stopBrowser } from './lib/compareBrowser.mjs';
 import { VERDICT, diffView, verdictOf } from './lib/compareDiff.mjs';
 import { releaseLock, waitForLock } from './lib/compareLock.mjs';
@@ -36,13 +41,12 @@ import { loadAtRest } from './lib/comparePage.mjs';
 import { comparePixels } from './lib/comparePixels.mjs';
 import { summaryLines, viewLines, writeReport } from './lib/compareReport.mjs';
 import { isRefusedPort, loadServeHandler, portsInRange, serveBuild } from './lib/compareServers.mjs';
-import { LOCK_WAIT_SECONDS, REFUSED_PORT_ERROR, THEMES, VIEWPORTS, sweepLockPath } from './lib/compareSettings.mjs';
+import { LOCK_WAIT_SECONDS, REFUSED_PORT_ERROR, SERVE_HOST, THEMES, VIEWPORTS, sweepLockPath } from './lib/compareSettings.mjs';
 import { EXIT, STOP_SIGNALS, ScriptError, runScript } from './lib/exitCodes.mjs';
 import { refuseNpmKeptOptions } from './lib/npmArgs.mjs';
 import { counted } from './lib/phrases.mjs';
 import { BUILD_ENTRY } from './lib/settings.mjs';
 
-const HELP_FLAG = '--help';
 const VALUE_FLAGS = Object.freeze({
   '--before': 'before',
   '--after': 'after',
@@ -53,7 +57,11 @@ const VALUE_FLAGS = Object.freeze({
   '--ports': 'ports',
   '--lock-wait': 'lockWait',
 });
-const FLAGS = [...Object.keys(VALUE_FLAGS), HELP_FLAG];
+const SWITCHES = Object.freeze({ '--offline': 'offline', '--help': 'help' });
+const FLAGS = [...Object.keys(VALUE_FLAGS), ...Object.keys(SWITCHES)];
+
+/** After --pages in place of a list: every page a print proof of the builds would print. */
+const PRINTABLE_PAGES = 'printable';
 
 const USAGE = [
   'Usage: npm run shared:compare -- --before <build folder> [options]',
@@ -62,6 +70,8 @@ const USAGE = [
   '  --before-url <origin>  a server already running, in place of --before',
   '  --after-url <origin>   a server already running, in place of --after',
   '  --pages /a/,/b/        these pages. Default: comparePages in package.json',
+  `  --pages ${PRINTABLE_PAGES}      every page of the builds that shared:print-proof prints: docs, posts and the pages the site allows`,
+  `  --offline              the browser reaches no host but ${SERVE_HOST}, by name or by number (required for a private site)`,
   '  --out <folder>         where the screenshots and report.json go. Default: a new temp folder',
   '  --ports <from>-<to>    serve on these ports. Default: free ports the system picks',
   `  --lock-wait <seconds>  how long to wait for the sweep lock. Default: ${LOCK_WAIT_SECONDS}`,
@@ -81,14 +91,14 @@ const EXIT_BY_VERDICT = Object.freeze({
   [VERDICT.RED]: EXIT.CHECKS,
 });
 
-/** The options as { before, after, ... }, or a usage error for anything else. */
+/** The options as { before, after, ... }, or a usage error for anything else, even a name every object has (constructor). */
 export function parseArgs(argv) {
   const options = {};
   for (let index = 0; index < argv.length; index += 1) {
     const flag = argv[index];
-    if (flag === HELP_FLAG) {
-      options.help = true;
-    } else if (VALUE_FLAGS[flag] === undefined) {
+    if (Object.hasOwn(SWITCHES, flag)) {
+      options[SWITCHES[flag]] = true;
+    } else if (!Object.hasOwn(VALUE_FLAGS, flag)) {
       throw new ScriptError(`Unknown option ${flag}.\n${USAGE}`, EXIT.USAGE);
     } else {
       const value = argv[index + 1];
@@ -109,6 +119,25 @@ export function pagesOf(root, listed) {
   }
   const bad = pages.find((page) => typeof page !== 'string' || !page.startsWith('/'));
   if (bad !== undefined) throw new ScriptError(`A page starts with /, and this one reads ${bad}.`, EXIT.USAGE);
+  return pages;
+}
+
+/**
+ * The pages for --pages printable: every page of either build that the site prints, found as shared:print-proof finds
+ * its own. A page only one of the builds has is loaded all the same and reads red, so a page that is gone is seen.
+ * What finds them is loaded here, not at the top: it reads files of the print edition, and shared:all, shared:bump and
+ * shared:new load this script too. A fault in the print edition must not stop those.
+ */
+export async function printablePagesOf(root, sides, say = console.error) {
+  const folders = SIDES.map((side) => sides[side].folder).filter((folder) => folder !== undefined);
+  if (folders.length === 0) {
+    throw new ScriptError(`--pages ${PRINTABLE_PAGES} reads a build's folder, and both sides are urls. Give one side as a folder, or name the pages.`, EXIT.USAGE);
+  }
+  const { printedPages, siteRules } = await import('./lib/print/proofSite.mjs');
+  const words = { script: 'shared:compare', instead: 'every doc, post and Markdown page of the builds is compared' };
+  const rules = await siteRules(root, say, words);
+  const pages = [...new Set(folders.flatMap((folder) => printedPages(folder, rules)))].sort();
+  if (pages.length === 0) throw new ScriptError(`--pages ${PRINTABLE_PAGES} names no page: the site prints none of the builds' pages.`, EXIT.USAGE);
   return pages;
 }
 
@@ -137,9 +166,19 @@ function sideOf(root, side, folderOption, urlOption, fallback) {
   return { folder: fs.realpathSync(folder) };
 }
 
+/** With --offline a server under any other name could not be reached: every page of it would load as red. */
+function refuseUnreachable(sides) {
+  for (const side of SIDES) {
+    const { url } = sides[side];
+    if (url === undefined || new URL(url).hostname === SERVE_HOST) continue;
+    const sentence = `--offline reaches ${SERVE_HOST} alone, and --${side}-url names ${new URL(url).hostname}.`;
+    throw new ScriptError(`${sentence} Name a server that listens on ${SERVE_HOST}, or leave --offline out.`, EXIT.USAGE);
+  }
+}
+
 /** Two sides from one folder would agree whatever the change was. */
 function refuseSameFolder(before, after) {
-  if (before.folder !== undefined && before.folder === after.folder) {
+  if (before.folder !== undefined && after.folder !== undefined && isSameFolder(before.folder, after.folder)) {
     throw new ScriptError(`--before and --after are one folder, ${before.folder}, so they prove nothing.`, EXIT.USAGE);
   }
 }
@@ -161,14 +200,19 @@ function servedSides(...sides) {
   return sides.filter((side) => side.url === undefined).length;
 }
 
-/** Everything a run needs from its arguments, or a usage error before anything starts. */
+/**
+ * Everything a run needs from its arguments, or a usage error before anything starts. `pages` is null for
+ * --pages printable, whose pages come from the builds and the site's config: printablePagesOf.
+ */
 export function resolveOptions(root, args) {
   const before = sideOf(root, 'before', args.before, args.beforeUrl);
   const after = sideOf(root, 'after', args.after, args.afterUrl, DEFAULT_BUILD);
   refuseSameFolder(before, after);
+  if (args.offline) refuseUnreachable({ before, after });
   return {
     sides: { before, after },
-    pages: pagesOf(root, args.pages),
+    pages: args.pages === PRINTABLE_PAGES ? null : pagesOf(root, args.pages),
+    offline: args.offline === true,
     out: path.resolve(root, args.out ?? defaultOut(root)),
     ports: args.ports === undefined ? undefined : portsInRange(args.ports, servedSides(before, after)),
     lockWait: lockWaitOf(args.lockWait),
@@ -262,12 +306,13 @@ async function compareAll({ browser, origins, options, report, print, stopped })
 
 /**
  * The empty report. `pid` is this run's process, so a reader can tell a live run from one that was killed; `origins`
- * are where the two sides are served, set once both servers listen, so a reader never has to guess a port.
+ * are where the two sides are served, set once both servers listen, so a reader never has to guess a port. `offline`
+ * says whether the browser was kept on this machine.
  */
 function newReport(root, options) {
   return {
-    state: 'running', pid: process.pid, site: path.basename(root), browser: null, verdict: null, out: options.out,
-    before: options.sides.before, after: options.sides.after, origins: null, pages: options.pages, views: [],
+    state: 'running', pid: process.pid, site: path.basename(root), browser: null, offline: options.offline, verdict: null,
+    out: options.out, before: options.sides.before, after: options.sides.after, origins: null, pages: options.pages, views: [],
   };
 }
 
@@ -298,11 +343,12 @@ export async function runCompare({ root, options, env = process.env, print = con
     cleanup.add(async () => releaseLock({ lockPath }));
     const origins = await startSides(root, options.sides, options.ports, cleanup);
     report.origins = origins;
-    const browser = await startBrowser(puppeteer, executablePath);
+    const browser = await startBrowser(puppeteer, executablePath, { offline: options.offline });
     cleanup.add(() => stopBrowser(browser));
     report.browser = await browser.version();
     const windows = VIEWPORTS.map(({ name, width }) => `${name} ${width} px`).join(' and ');
-    print(`${report.site}: ${counted(options.pages.length, 'page')} in ${THEMES.join(' and ')}, at ${windows}, ${report.browser}`);
+    const reach = options.offline ? `, offline: no host but ${SERVE_HOST} is reached` : '';
+    print(`${report.site}: ${counted(options.pages.length, 'page')} in ${THEMES.join(' and ')}, at ${windows}, ${report.browser}${reach}`);
     writeReport(options.out, report);
     await compareAll({ browser, origins, options, report, print, stopped: () => wasStopped });
     if (wasStopped) return EXIT.REFUSED;
@@ -329,7 +375,9 @@ async function main() {
     return EXIT.OK;
   }
   const root = findRoot();
-  return runCompare({ root, options: resolveOptions(root, args) });
+  const options = resolveOptions(root, args);
+  options.pages ??= await printablePagesOf(root, options.sides);
+  return runCompare({ root, options });
 }
 
 if (process.argv[1] && fs.realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)) {

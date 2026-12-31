@@ -9,8 +9,9 @@
  * HOW TO CHANGE IT
  *   What a line holds: printedLine (`studio`: the options step's way against the print's, proofJudge.mjs >
  *   comparePaths; `dialog`: the PDF from the open options step against the one without, proofJudge.mjs >
- *   compareDialog). Which prints get the dialog check: dialogDue. The order of the prints of one page: printsOf.
- *   How a PDF is named: pdfName.
+ *   compareDialog; `boxes`: the boxes a sheet cuts, proofBrowser.mjs > cutBoxes). A field that --against should compare
+ *   is named in proofAgainst.mjs > FACTS too. Which prints get the dialog check: dialogDue. The order of the prints of
+ *   one page: printsOf. How a PDF is named: pdfName.
  */
 
 import fs from 'node:fs';
@@ -93,6 +94,7 @@ export function printedLine({ job, raw, read, dialog = null, file, out, ms }) {
     countExact: count !== null && count.sheets === read.sheets,
     count: count === null ? null : { ms: count.ms, rounds: count.rounds, converged: count.converged },
     contents: judgeContents(raw.entries, read.sheetOf),
+    boxes: raw.boxes ?? null,
     text: read.pages === null ? null : coverage(raw.nodes, paperText(read.pages, margins), { docs: raw.docs ?? null }),
     shrink,
     shrinkBy: by,

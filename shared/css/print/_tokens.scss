@@ -20,6 +20,10 @@
      size or density is a new rule here and nowhere else, and the engine mirrors it on the root.
      Keep --pe-code-size and --pe-code-min plain lengths in pt, and the three --pe-margin-* plain lengths in in:
      the engine reads them as numbers.
+     A margin changed here is changed by hand in SHEET_MARGINS_IN of shared/scripts/lib/print/proofSettings.mjs
+     too, the sheet the print proof judges by: `npm run test:shared -- --scripts` fails while the two differ, and
+     a plain `npm run test:shared` does not run that test. REGULAR and COMPACT of
+     shared/lib/print/__tests__/settle-margins.test.mjs hold the numbers as well; that test runs each time.
 */
 
 html[data-pe] {

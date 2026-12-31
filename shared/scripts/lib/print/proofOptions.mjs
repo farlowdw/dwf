@@ -12,10 +12,11 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { isSameFolder } from '../checkout.mjs';
 import { portsInRange } from '../compareServers.mjs';
 import { LOCK_WAIT_SECONDS } from '../compareSettings.mjs';
 import { EXIT, ScriptError } from '../exitCodes.mjs';
-import { CHECKS, DEFAULT_PRESETS, PAPERS, PIN_MODES, TONES } from './proofSettings.mjs';
+import { AGAINST_FILE, CHECKS, DEFAULT_PRESETS, LINES_FILE, PAPERS, PIN_MODES, SCALES, TONES } from './proofSettings.mjs';
 
 export const HELP_FLAG = '--help';
 
@@ -32,7 +33,9 @@ const VALUE_FLAGS = Object.freeze({
   '--presets': 'presets',
   '--options': 'options',
   '--pin': 'pin',
+  '--scale': 'scale',
   '--allow': 'allow',
+  '--against': 'against',
   '--out': 'out',
   '--jobs': 'jobs',
   '--ports': 'ports',
@@ -66,7 +69,11 @@ export const USAGE = [
   '  --options <json>         one more print per object: {"ink":"gray"} or [{...},{...}]; tone, paper and pin are axes',
   `  --pin <on|off>           on: the edition pins the paper, Chrome prefers its CSS size. off: the paper goes to the`,
   '                           PDF call and the pin is off, as the prototype\'s baseline was made. Default: on',
+  `  --scale <n>              the display scale Chrome lays pages out at: ${SCALES.join(', ')}. 2 is a dense screen's. A blank page`,
+  '                           shows that it took hold before the first print, and the run stops when not. Default: 1',
   `  --allow <check>=<n>,...  prints that may miss a check before the run fails. Checks: ${CHECKS.join(', ')}. Default: 0`,
+  '  --against <folder>       the --out folder of an earlier run: say which prints are not what they were there, fact by',
+  `                           fact, and which only one of the two runs has. Also in <out>/${AGAINST_FILE}. Any at all: exit 8`,
   '  --out <folder>           where the PDFs, prints.jsonl and summary.json go. Default: a new temp folder',
   '  --jobs <n>               pages at a time, each in its own tab of one browser. Default: 1',
   '  --offline                refuse every request that leaves this machine (required for a private site)',
@@ -84,7 +91,7 @@ export const USAGE = [
   '  --pdfjs-from <folder>    read pdfjs-dist from this folder\'s node_modules. Default: the site\'s',
   '  --help                   this list',
   'Output: one JSON line per print on stdout, then one summary line. Exit 3 when a threshold is missed or a print',
-  'failed, 0 when every threshold held. The other exit codes are in scripts/lib/exitCodes.mjs.',
+  'failed, else 8 when --against found something to read, else 0. The other exit codes are in scripts/lib/exitCodes.mjs.',
 ].join('\n');
 
 const DEFAULT_BUILD = 'build';
@@ -103,14 +110,14 @@ function usageError(message) {
   return new ScriptError(`${message}\n${USAGE}`, EXIT.USAGE);
 }
 
-/** The options as { build, url, ... }, or a usage error for anything else. */
+/** The options as { build, url, ... }, or a usage error for anything else, even a name every object has (constructor). */
 export function parseProofArgs(argv) {
   const args = {};
   for (let index = 0; index < argv.length; index += 1) {
     const flag = argv[index];
-    if (SWITCHES[flag] !== undefined) {
+    if (Object.hasOwn(SWITCHES, flag)) {
       args[SWITCHES[flag]] = true;
-    } else if (VALUE_FLAGS[flag] === undefined) {
+    } else if (!Object.hasOwn(VALUE_FLAGS, flag)) {
       throw usageError(`Unknown option ${flag}.`);
     } else {
       const value = argv[index + 1];
@@ -143,6 +150,25 @@ function pinOf(text) {
   if (text === undefined) return 'on';
   if (!PIN_MODES.includes(text)) throw usageError(`--pin takes ${PIN_MODES.join(' or ')}, and reads ${text}.`);
   return text;
+}
+
+/** --scale: one of SCALES, 1 by default. */
+function scaleOf(text) {
+  if (text === undefined) return 1;
+  const scale = SCALES.find((one) => String(one) === text);
+  if (scale === undefined) throw usageError(`--scale takes ${SCALES.join(', ')}, and reads ${text}.`);
+  return scale;
+}
+
+/** --against: the out folder of an earlier run, which holds its lines, or null. This run's own would write over them. */
+function againstOf(root, text, out) {
+  if (text === undefined) return null;
+  const folder = path.resolve(root, text);
+  if (!fs.existsSync(path.join(folder, LINES_FILE))) {
+    throw usageError(`--against names ${folder}, which holds no ${LINES_FILE}: give the folder an earlier run had as its --out.`);
+  }
+  if (isSameFolder(folder, out)) throw usageError(`--against and --out are one folder, ${folder}, so this run would write over the earlier one.`);
+  return folder;
 }
 
 function wholeNumberOf(flag, text, { min = 0, max = Infinity } = {}) {
@@ -257,6 +283,7 @@ export function resolveProof(root, args) {
   const source = sourceOf(root, args);
   const pdfjsFrom = args.pdfjsFrom === undefined ? root : path.resolve(root, args.pdfjsFrom);
   if (!fs.existsSync(pdfjsFrom)) throw usageError(`--pdfjs-from names ${pdfjsFrom}, which is not there.`);
+  const out = path.resolve(root, args.out ?? defaultOut(root));
   return {
     source,
     pages: namedPages(root, args),
@@ -266,8 +293,10 @@ export function resolveProof(root, args) {
     papers: choicesOf('--papers', args.papers, Object.keys(PAPERS), Object.keys(PAPERS)),
     variants: variantsOf(args.presets, args.options),
     pin: pinOf(args.pin),
+    scale: scaleOf(args.scale),
     allow: allowancesOf(args.allow),
-    out: path.resolve(root, args.out ?? defaultOut(root)),
+    against: againstOf(root, args.against, out),
+    out,
     jobs: args.jobs === undefined ? 1 : wholeNumberOf('--jobs', args.jobs, { min: 1, max: MAX_JOBS }),
     offline: args.offline === true,
     studioPath: args.noStudioPath !== true,

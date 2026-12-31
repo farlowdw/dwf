@@ -16,7 +16,7 @@
 
 import fs from 'node:fs';
 import path from 'node:path';
-import { VIEW, VERDICT, mergeGroups, viewName } from './compareDiff.mjs';
+import { VIEW, VERDICT, cutSides, mergeGroups, viewName } from './compareDiff.mjs';
 import { PRINTED_GROUPS, PRINTED_PIXEL_VIEWS, PRINTED_VALUE_CHARS, PRINTED_VIEWS } from './compareSettings.mjs';
 import { counted } from './phrases.mjs';
 
@@ -35,12 +35,19 @@ function pixelCount({ differing, total }) {
   return `${differing.toLocaleString('en-US')} of ${total.toLocaleString('en-US')} pixels`;
 }
 
+/** "40000 of 66302 elements", the furthest from its end that any of these views stopped. */
+function cutCount(views) {
+  const { read, of } = views.flatMap(cutSides).reduce((worst, side) => (side.of - side.read > worst.of - worst.read ? side : worst));
+  return `${read} of ${counted(of, 'element')}`;
+}
+
 /** The words after a view's name. */
 function viewOutcome(view) {
   if (view.kind === VIEW.FAILED) return `FAILED ${view.failures.join('; ')}`;
   if (view.kind === VIEW.STRUCTURE) return `${VIEW.STRUCTURE}, ${elementCount(view)}`;
   if (view.kind === VIEW.CHANGED) return `changed, ${view.changedElements} of ${elementCount(view)}`;
   if (view.kind === VIEW.PIXELS) return `${VIEW.PIXELS}: ${pixelCount(view.pixels)}, ${elementCount(view)}`;
+  if (view.kind === VIEW.CUT) return `${VIEW.CUT}, ${cutCount([view])}`;
   return `same, ${elementCount(view)}`;
 }
 
@@ -101,6 +108,15 @@ function pixelSection(views) {
   return ['Pixels that differ. Open the two shots:', ...listed, ...tail];
 }
 
+/** Each page that was not read to its end, whatever else its views showed, with how far it was read. */
+function cutSection(views) {
+  const byPage = new Map();
+  for (const view of views.filter((one) => cutSides(one).length > 0)) byPage.set(view.pagePath, [...(byPage.get(view.pagePath) ?? []), view]);
+  if (byPage.size === 0) return [];
+  const lines = [...byPage].map(([pagePath, found]) => `  ${pagePath}: read ${cutCount(found)}, in ${counted(found.length, 'view')}`);
+  return ['Not read to the end, so a change further down is not in this list. Look there by eye:', ...lines];
+}
+
 /** New and gone console lines of every view. */
 function consoleSection(views) {
   const lines = views.flatMap((view) => [
@@ -124,6 +140,7 @@ export function summaryLines({ views, verdict, browser, out }) {
     ...groupSection(views),
     ...pixelSection(views),
     ...consoleSection(views),
+    ...cutSection(views),
   ];
   const last = `${browser}, ${counted(views.length, 'view')}. Screenshots and ${REPORT_FILE}: ${out}`;
   return [...read, last, verdict];
